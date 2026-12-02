@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- calc-settings-20261202 -->
+<!-- calc-rounding-20261202 -->
 <title>電商多平台計算工具</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -550,6 +550,8 @@ function fN(n){return Math.round(n).toLocaleString('en-US');}
 function fmt(n){return (n<0?'-$':'$')+fN(Math.abs(n));}
 function fP(n){return n.toFixed(1)+'%';}
 function gv(id){return +document.getElementById(id).value||0;}
+function floorYen(x){return Math.floor(x+1e-9);}
+function roundYen(x){return Math.round(x);}
 function jumpTo(id){document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'});}
 function toggle(id){document.getElementById(id).classList.toggle('collapsed');}
 
@@ -601,10 +603,10 @@ function calcPlat(prefix){
   return prof;
 }
 
-function buildExtraResult(resId, price, commPct, units){
+function buildExtraResult(resId, price, commPct, units, roundFn){
   const comm=commPct/100;
   const dp=price*1;
-  const inc=dp*comm;
+  const inc=roundFn?roundFn(dp*comm):dp*comm;
   const tax=dp*TAX_RATE;
   const prof=inc-tax-NET*units-DOMESTIC;
   const margin=dp>0?(prof/dp*100):0;
@@ -626,8 +628,8 @@ function calcMomo(){
   // Normal: 售價 × 折扣 → 折價售價 × 抽成%
   const nDisc=gv('momo-n-disc')/100;
   const nComm=gv('momo-n-comm')/100;
-  const nDP=p*nDisc;
-  const nInc=nDP*nComm;
+  const nDP=floorYen(p*nDisc);
+  const nInc=floorYen(nDP*nComm);
   const nTax=nDP*TAX_RATE;
   const profN=nInc-nTax-NET-DOMESTIC;
   const marginN=nDP>0?(profN/nDP*100):0;
@@ -642,7 +644,7 @@ function calcMomo(){
   // Event: 活動售價 × 抽成%
   const eP=gv('momo-e-price');
   const eComm=gv('momo-e-comm')/100;
-  const eInc=eP*eComm;
+  const eInc=floorYen(eP*eComm);
   const eTax=eP*TAX_RATE;
   const profE=eInc-eTax-NET-DOMESTIC;
   const marginE=eP>0?(profE/eP*100):0;
@@ -658,16 +660,16 @@ function calcMomo(){
   const hdr=document.getElementById('momo-hdr-best');
   hdr.textContent=fmt(best);
   hdr.className='bv '+(best>=0?'pos':'neg');
-  buildExtraResult('momo-combo-res',gv('momo-c-price'),gv('momo-c-comm'),2);
-  buildExtraResult('momo-addon-res',gv('momo-a-price'),gv('momo-a-comm'),1);
+  buildExtraResult('momo-combo-res',gv('momo-c-price'),gv('momo-c-comm'),2,floorYen);
+  buildExtraResult('momo-addon-res',gv('momo-a-price'),gv('momo-a-comm'),1,floorYen);
 }
 function calcYahoo(){
   const p=gv('yahoo-price');
   // Normal
   const nDisc=gv('yahoo-n-disc')/100;
   const nComm=gv('yahoo-n-comm')/100;
-  const nDP=p*nDisc;
-  const nInc=nDP*nComm;
+  const nDP=roundYen(p*nDisc);
+  const nInc=roundYen(nDP*nComm);
   const nTax=nDP*TAX_RATE;
   const profN=nInc-nTax-NET-DOMESTIC;
   const marginN=nDP>0?(profN/nDP*100):0;
@@ -682,7 +684,7 @@ function calcYahoo(){
   // Event
   const eP=gv('yahoo-e-price');
   const eComm=gv('yahoo-e-comm')/100;
-  const eInc=eP*eComm;
+  const eInc=roundYen(eP*eComm);
   const eTax=eP*TAX_RATE;
   const profE=eInc-eTax-NET-DOMESTIC;
   const marginE=eP>0?(profE/eP*100):0;
@@ -698,7 +700,7 @@ function calcYahoo(){
   const hdr=document.getElementById('yahoo-hdr-best');
   hdr.textContent=fmt(best);
   hdr.className='bv '+(best>=0?'pos':'neg');
-  buildExtraResult('yahoo-combo-res',gv('yahoo-c-price'),gv('yahoo-c-comm'),2);
+  buildExtraResult('yahoo-combo-res',gv('yahoo-c-price'),gv('yahoo-c-comm'),2,roundYen);
 }
 function calcMoplus(){
   const p=gv('moplus-price');
@@ -707,8 +709,8 @@ function calcMoplus(){
   const shipFlat=gv('moplus-ship-flat');
   // Normal: 售價×折扣 → 折後價 × 抽成% + 運費%
   const nDisc=gv('moplus-n-disc')/100;
-  const nP=p*nDisc;
-  const nComm=nP*commPct;
+  const nP=floorYen(p*nDisc);
+  const nComm=floorYen(nP*commPct);
   const nShip=nP*shipPct;
   const nTax=nP*TAX_RATE;
   const profN=nP-nComm-nShip-nTax-NET;
@@ -723,7 +725,7 @@ function calcMoplus(){
   `;
   // Event: 自訂活動售價 × 抽成% + 固定運費
   const eP=gv('moplus-e-price');
-  const eComm=eP*commPct;
+  const eComm=floorYen(eP*commPct);
   const eTax=eP*TAX_RATE;
   const profE=eP-eComm-shipFlat-eTax-NET;
   const marginE=eP>0?(profE/eP*100):0;
