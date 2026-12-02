@@ -138,7 +138,7 @@
 <body>
 <header>
   <h1>批次變價對應</h1>
-  <p class="sub">開啟此頁即載入公司已匯入的最新價格資料。比對在瀏覽器裡完成；若上傳新檔，只在你的電腦覆寫，不會送到伺服器。只讀取、比對，不會改平台價格或庫存。</p>
+  <p class="sub">開啟此頁即載入公司已匯入、現在正在賣的價格資料（停售、下架、舊品號、贈品與東森任選／加價購／KIT 等已剔除）。比對在瀏覽器裡完成；若上傳新檔，只在你的電腦覆寫，不會送到伺服器。只讀取、比對，不會改平台價格或庫存。</p>
   <p class="help">總表最左欄是品號（廠商料號），依品號自然排序：字首分組、數字依數值（M9 &lt; M60 &lt; M597），同款顏色 A/B/C、尺寸 01/02 依序，預設由小到大。點欄位標題可切換由小到大／由大到小。同一品號若在同一平台有多個賣場，總表會註明賣場數；點品號或價格區間可展開明細。沒匯入的平台整欄為「無資料」，有匯入但找不到該品號為「未上架」。</p>
   <p class="help">要覆蓋某一平台時，上傳該平台的 xlsx、xls 或 csv（可拖放），確認欄位後會自動重新對應。必要欄位是廠商料號與售價；辨識不到時可在卡片手動選欄。</p>
   <div class="dates" id="dates">正在載入已匯入的資料…</div>
@@ -164,7 +164,7 @@
     <select id="plat"><option value="">全部平台</option></select>
     <select id="stFilter">
       <option value="all">狀態：全部</option>
-      <option value="active">只看上架中／暫存</option>
+      <option value="active">只看上架中／暫存／缺貨</option>
       <option value="off">只看僅下架</option>
     </select>
     <label class="tog"><input type="checkbox" id="onlySpread"> 只看有價差</label>
@@ -185,16 +185,22 @@
   const PLATS = ["momo", "蝦皮", "酷澎", "YAHOO", "東森", "mo+"];
   const COL_LABELS = [
     ["sku", "料號"], ["sale", "售價"], ["list", "市價"], ["pid", "賣場編號"],
-    ["pid2", "次編號"], ["status", "狀態"], ["name", "品名"], ["spec", "規格"]
+    ["pid2", "次編號"], ["status", "狀態"], ["name", "品名"], ["spec", "規格"], ["remark", "備註"]
   ];
-  const SKU_ALIASES = ["廠商料號/原廠編號","廠商料號","原廠編號","商品原廠編號","商品貨號","廠商貨號","供應商貨號","供應商料號","商家編碼","商品選項貨號","品號","料號","貨號","sku","SKU"];
+  const SKU_ALIASES = ["廠商料號/原廠編號","廠商料號／品號","廠商料號/品號","廠商料號","原廠編號","商品原廠編號","商品貨號","廠商貨號","供應商貨號","供應商料號","商家編碼","商品選項貨號","品號","料號","貨號","sku","SKU"];
   const SALE_ALIASES = ["售價","銷售價","現售價","特價","賣價","sale_price","售價(含稅)","售價（含稅）"];
-  const LIST_ALIASES = ["市價","原價","建議售價","劃線價","牌價","建議零售價","market_price"];
-  const PID_ALIASES = ["平台商品編號","賣場編號","商品代碼","商品ID","商品Id","父商品編號"];
+  const LIST_ALIASES = ["市價","市價(廠商建議價)","廠商建議價","原價","建議售價","劃線價","牌價","建議零售價","market_price"];
+  const PID_ALIASES = ["平台商品編號","賣場編號","商品代碼","商品ID","商品Id","父商品編號","商品編號（銷售編號）","銷售編號"];
   const PID2_ALIASES = ["商品編號","單品編號","單品貨號","商品序號"];
   const STATUS_ALIASES = ["狀態","銷售狀況","商品狀態","上架狀態","東森原始狀態"];
   const NAME_ALIASES = ["品名","商品名稱","商品名","賣場名稱","商品標題"];
-  const SPEC_ALIASES = ["規格","規格一","規格二","單品詳細","款式"];
+  const SPEC_ALIASES = ["規格","規格一","規格二","單品詳細","款式","規格（顏色/尺寸）"];
+  const REMARK_ALIASES = ["備註","备注"];
+  const ATTR_ALIASES = ["商品屬性","商品類型","屬性"];
+  const SPEC_STATUS_ALIASES = ["規格狀態","顏色/款式狀態","款式狀態","顏色狀態"];
+  const QTY_ALIASES = ["可接單量","可接單數"];
+  const ALWAYS_SKIP = ["賣場清單","說明","已排除"];
+  const MOMO_GIFT_PIDS = new Set(["3394794","3296177"]);
   const SKU_HEADER_BLOCK = ["前綴","prefix","規格數","數量","彙總"];
   const OFF_HINTS = ["下架","暫時中斷","永久中斷","不可銷售","中斷"];
   const SOFT_COLOR_FILLS = {
@@ -210,7 +216,7 @@
   const LS_KEY = "pinze_price_mapper_styles";
   const PAGE_SIZE = 80;
   const DATA_URL = "price-mapper-data.json";
-  const ALIAS = { sku: SKU_ALIASES, sale: SALE_ALIASES, list: LIST_ALIASES, pid: PID_ALIASES, pid2: PID2_ALIASES, status: STATUS_ALIASES, name: NAME_ALIASES, spec: SPEC_ALIASES };
+  const ALIAS = { sku: SKU_ALIASES, sale: SALE_ALIASES, list: LIST_ALIASES, pid: PID_ALIASES, pid2: PID2_ALIASES, status: STATUS_ALIASES, name: NAME_ALIASES, spec: SPEC_ALIASES, remark: REMARK_ALIASES };
 
   const state = {};
   PLATS.forEach((p) => { state[p] = emptyPlat(); });
@@ -318,14 +324,24 @@
   function normalizeStatus(raw) {
     const s = asText(raw);
     if (!s) return "";
-    if (s === "進行" || s === "可銷售" || s === "上架中") return "上架中";
+    if (s === "進行" || s === "可銷售" || s === "上架中" || s === "正常" || s.indexOf("上架中") === 0) return "上架中";
+    if (s === "缺貨") return "缺貨";
     if (s === "暫存" || s.indexOf("暫存") === 0) return "暫存";
     if (s.indexOf("永久中斷") >= 0) return "下架(永久中斷)";
     if (s.indexOf("暫時中斷") >= 0) return "下架(暫時中斷)";
     if (OFF_HINTS.some((h) => s.indexOf(h) >= 0)) return "下架";
     return s;
   }
-  function isActive(status) { return status === "上架中" || status === "暫存"; }
+  function isActive(status) { return status === "上架中" || status === "暫存" || status === "缺貨"; }
+  function asQty(v) {
+    if (v == null || v === "") return null;
+    if (typeof v === "boolean") return null;
+    if (typeof v === "number" && Number.isFinite(v)) return Math.floor(v);
+    const s = String(v).replace(/,/g, "").replace(/件/g, "").trim();
+    if (!s) return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? Math.floor(n) : null;
+  }
   function normHeader(h) { return asText(h).replace(/\n/g, "").replace(/\r/g, ""); }
   function findAlias(headers, aliases, used, skuOnly) {
     const lowered = headers.map((h) => h.replace(/\s/g, "").toLowerCase());
@@ -362,7 +378,7 @@
       if (sale == null) continue;
       used.add(sale);
       const cols = { sku, sale, list: null, pid: null, pid2: null, status: null, name: null, spec: null, headers };
-      const rest = [["list", LIST_ALIASES], ["pid", PID_ALIASES], ["pid2", PID2_ALIASES], ["status", STATUS_ALIASES], ["name", NAME_ALIASES], ["spec", SPEC_ALIASES]];
+      const rest = [["list", LIST_ALIASES], ["pid", PID_ALIASES], ["pid2", PID2_ALIASES], ["status", STATUS_ALIASES], ["name", NAME_ALIASES], ["spec", SPEC_ALIASES], ["remark", REMARK_ALIASES], ["attr", ATTR_ALIASES], ["spec_status", SPEC_STATUS_ALIASES], ["qty", QTY_ALIASES]];
       for (const [k, al] of rest) {
         const idx = findAlias(headers, al, used, false);
         if (idx != null) { used.add(idx); cols[k] = idx; }
@@ -479,14 +495,19 @@
   function listingsFromTables(tables, platform, forcedMap) {
     const listings = [];
     const notes = [];
-    const alwaysSkip = ["賣場清單", "說明"];
+    const alwaysSkip = ALWAYS_SKIP;
+    const onsaleNames = tables.filter(([s]) => alwaysSkip.indexOf(s) < 0 && s.indexOf("上架中") >= 0).map(([s]) => s);
     const detailNames = tables.filter(([s]) =>
       alwaysSkip.indexOf(s) < 0 && (s.indexOf("規格明細") >= 0 || s.indexOf("單品明細") >= 0 || s.indexOf("單品") >= 0 || s.indexOf("明細") >= 0)
     ).map(([s]) => s);
-    const skipSummary = detailNames.length > 0;
+    const skipSummary = detailNames.length > 0 && onsaleNames.length === 0;
     for (const [sheet, rows] of tables) {
       if (alwaysSkip.indexOf(sheet) >= 0) {
         notes.push(sheet + ": 已略過");
+        continue;
+      }
+      if (onsaleNames.length && onsaleNames.indexOf(sheet) < 0) {
+        notes.push(sheet + ": 已略過（只用上架中工作表）");
         continue;
       }
       if (skipSummary && (sheet.indexOf("彙總") >= 0 || sheet.indexOf("汇总") >= 0 || sheet.indexOf("摘要") >= 0 || sheet.indexOf("賣場清單") >= 0)) {
@@ -520,8 +541,12 @@
         const status = normalizeStatus(cols.status != null ? cell(cols.status) : "");
         const name = cols.name != null ? asText(cell(cols.name)) : "";
         const spec = cols.spec != null ? asText(cell(cols.spec)) : "";
+        const remark = cols.remark != null ? asText(cell(cols.remark)) : "";
+        const attr = cols.attr != null ? asText(cell(cols.attr)) : "";
+        const specStatus = cols.spec_status != null ? asText(cell(cols.spec_status)) : "";
+        const qty = cols.qty != null ? asQty(cell(cols.qty)) : null;
         if (!sku && !pid && sale == null && !name) continue;
-        listings.push({ platform, sku, name, spec, pid, pid2, sale, list: listp, status, source_sheet: sheet });
+        listings.push({ platform, sku, name, spec, pid, pid2, sale, list: listp, status, remark, attr, spec_status: specStatus, qty, source_sheet: sheet });
         nOk++;
       }
       const hn = (cols.headers && cols.headers[cols.sku]) || ("第" + (cols.sku + 1) + "欄");
@@ -536,7 +561,46 @@
       seen.add(key);
       unique.push(r);
     }
-    return { listings: unique, note: notes.join("；"), detected: notes.length > 0 };
+    const filtered = applyOnsaleFilters(platform, unique);
+    if (filtered.note) notes.push(filtered.note);
+    return { listings: filtered.listings, note: notes.join("；"), detected: notes.length > 0 };
+  }
+  function isMomoGiftRow(r) {
+    const pid = r.pid || "";
+    const name = r.name || "";
+    if (MOMO_GIFT_PIDS.has(pid)) return true;
+    if (r.sale === 0 && (name.indexOf("贈") === 0 || name.indexOf("贈品") >= 0)) return true;
+    return false;
+  }
+  function etmallExcludeReasons(r) {
+    const reasons = [];
+    const attr = r.attr || "";
+    const name = r.name || "";
+    if (attr === "贈品" || (!attr && (name.indexOf("贈品") >= 0 || name.indexOf("贈") === 0 || name.indexOf("-網贈") >= 0))) reasons.push("贈品");
+    if (attr === "加價購" || (!attr && name.indexOf("加價購") >= 0)) reasons.push("加價購");
+    if (attr === "KIT商品" || attr === "KIT" || (!attr && name.toUpperCase().indexOf("KIT") >= 0)) reasons.push("KIT");
+    if (attr === "任選" || (!attr && name.indexOf("任選") >= 0)) reasons.push("任選");
+    if ((r.spec_status || "").indexOf("不可用") >= 0) reasons.push("規格狀態不可用");
+    if (r.qty === 0) reasons.push("可接單量0");
+    return reasons;
+  }
+  function applyOnsaleFilters(platform, listings) {
+    if (platform === "momo") {
+      const kept = listings.filter((r) => !isMomoGiftRow(r));
+      const n = listings.length - kept.length;
+      return { listings: kept, note: n ? ("已排除售價 0 贈品 " + n + " 列") : "" };
+    }
+    if (platform === "東森") {
+      const kept = [];
+      let n = 0;
+      for (const r of listings) {
+        const reasons = etmallExcludeReasons(r);
+        if (reasons.length) n++;
+        else kept.push(r);
+      }
+      return { listings: kept, note: n ? ("已剔除 " + n + " 列（任選／加價購／KIT／贈品／不可用／可接單量0，依檔內欄位）") : "" };
+    }
+    return { listings, note: "" };
   }
   function getHighlightStyles() {
     return (document.getElementById("styles").value || "")
@@ -646,7 +710,7 @@
 
 
   function listingsFromPublished(data) {
-    const cols = data.cols || ["k","p","id","id2","n","v","m","t"];
+    const cols = data.cols || ["k","p","id","id2","n","v","m","t","rm"];
     const platList = data.platform_list || PLATS;
     const names = data.names || [];
     const statuses = data.statuses || [];
@@ -657,6 +721,7 @@
       cols.forEach((c, i) => { o[c] = row[i]; });
       const plat = typeof o.p === "number" ? platList[o.p] : o.p;
       if (!plat) continue;
+      const remarks = data.remarks || [];
       const rec = {
         platform: plat,
         sku: o.k == null ? "" : String(o.k),
@@ -666,6 +731,7 @@
         sale: o.v == null || o.v === "" ? null : o.v,
         list: o.m == null || o.m === "" ? null : o.m,
         status: typeof o.t === "number" ? (statuses[o.t] || "") : (o.t || ""),
+        remark: typeof o.rm === "number" ? (remarks[o.rm] || "") : (o.rm || ""),
         spec: ""
       };
       if (!byPlat[plat]) byPlat[plat] = [];
@@ -950,7 +1016,7 @@
       </tr>`);
       if (open.has(r.sku)) {
         const lines = (r.listings || []).map((l) =>
-          `<div>${esc(l.platform)}　${esc(l.pid || "（無編號）")}${l.pid2 ? "／" + esc(l.pid2) : ""}　售價 ${esc(l.sale ?? "—")}／市價 ${esc(l.list ?? "空白")}　${esc(l.status || "")}${l.spec ? "　" + esc(l.spec) : ""}</div>`
+          `<div>${esc(l.platform)}　${esc(l.pid || "（無編號）")}${l.pid2 ? "／" + esc(l.pid2) : ""}　售價 ${esc(l.sale ?? "—")}／市價 ${esc(l.list ?? "空白")}　${esc(l.status || "")}${l.spec ? "　" + esc(l.spec) : ""}${l.remark ? "　備註：" + esc(l.remark) : ""}</div>`
         ).join("") || "<div>沒有明細列</div>";
         body.push(`<tr class="detail"><td colspan="${colCount}">${r.name ? "<div>" + esc(r.name) + "</div>" : ""}${lines}</td></tr>`);
       }
@@ -1024,11 +1090,11 @@
       (r.anomalies || []).filter((v, i, a) => a.indexOf(v) === i).join("；")
     ]));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), "總表");
-    const dhead = ["料號","款號","顏色","平台","平台品號/賣場編號","次編號","售價","市價","狀態","規格","品名","價格區間"];
+    const dhead = ["料號","款號","顏色","平台","平台品號/賣場編號","次編號","售價","市價","狀態","規格","品名","備註","價格區間"];
     const daoa = [dhead];
     bundle.records.forEach((r) => {
       (r.listings || []).forEach((l) => {
-        daoa.push([r.sku, r.style, r.color, l.platform, l.pid, l.pid2, l.sale, l.list, l.status, l.spec, l.name || r.name, r.range]);
+        daoa.push([r.sku, r.style, r.color, l.platform, l.pid, l.pid2, l.sale, l.list, l.status, l.spec, l.name || r.name, l.remark || "", r.range]);
       });
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(daoa), "明細");
