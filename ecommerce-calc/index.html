@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- calc-settings-20261202 -->
+<title>電商多平台計算工具</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#08090d;--card:#12141e;--input:#1a1d2b;
+  --border:#252840;--bfocus:#5b7bf7;
+  --accent:#5b7bf7;--accent2:#a78bfa;
+  --green:#22c55e;--orange:#f59e0b;--red:#ef4444;--cyan:#06b6d4;--pink:#ec4899;
+  --t1:#eaecf3;--t2:#8b90a8;--t3:#4e5270;
+  --r:14px;--rs:10px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--bg);color:var(--t1);min-height:100vh;}
+body::before{content:'';position:fixed;top:-15%;left:5%;width:45%;height:45%;background:radial-gradient(circle,rgba(91,123,247,0.03)0%,transparent 60%);pointer-events:none;}
+
+/* HEADER */
+.header{position:sticky;top:0;z-index:100;background:rgba(8,9,13,0.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 1.5rem;}
+.header-inner{max-width:1100px;margin:0 auto;display:flex;align-items:center;height:58px;gap:14px;}
+.logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:1.1rem;white-space:nowrap;}
+.logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:900;color:#fff;}
+/* Jump nav */
+.jump-nav{display:flex;gap:4px;margin-left:auto;}
+.jump-btn{padding:6px 13px;border:none;background:transparent;color:var(--t3);font-family:inherit;font-size:0.88rem;font-weight:500;border-radius:6px;cursor:pointer;transition:all .2s;white-space:nowrap;}
+.jump-btn:hover{color:var(--t1);background:var(--input);}
+
+.main{max-width:1100px;margin:0 auto;padding:1.25rem 1.5rem 4rem;}
+
+/* ===== COST BAR ===== */
+.cost-bar{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1.1rem 1.4rem;margin-bottom:1.5rem;}
+.cost-bar-title{font-size:1rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:8px;}
+.cost-row{display:flex;flex-wrap:wrap;gap:0.9rem;align-items:flex-end;}
+.cost-field{flex:1;min-width:140px;}
+.cost-field label{display:block;font-size:0.88rem;font-weight:500;color:var(--t2);margin-bottom:5px;}
+.cost-result{display:flex;flex-wrap:wrap;gap:1.3rem;align-items:center;margin-top:1rem;padding-top:0.9rem;border-top:1px solid var(--border);}
+.cost-chip{display:flex;align-items:center;gap:7px;font-size:0.95rem;color:var(--t2);}
+.cost-chip .val{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--t1);font-size:1.05rem;}
+.cost-chip.main-val .val{font-size:1.3rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.dot.blue{background:var(--accent);}.dot.green{background:var(--green);}.dot.orange{background:var(--orange);}
+.dot.cyan{background:var(--cyan);}.dot.pink{background:var(--pink);}.dot.red{background:var(--red);}
+
+/* ===== FORM ===== */
+.iw{position:relative;display:flex;align-items:center;}
+.ipre{position:absolute;left:10px;font-size:0.88rem;color:var(--t3);font-weight:500;pointer-events:none;font-family:'JetBrains Mono',monospace;}
+input[type="number"],select{width:100%;padding:10px 12px;background:var(--input);border:1px solid var(--border);border-radius:var(--rs);color:var(--t1);font-family:'JetBrains Mono',monospace;font-size:1rem;font-weight:600;outline:none;transition:border-color .2s;}
+input[type="number"]:focus,select:focus{border-color:var(--bfocus);box-shadow:0 0 0 3px rgba(91,123,247,0.1);}
+input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;}
+input[type="number"]{-moz-appearance:textfield;}
+input.hpre{padding-left:38px;}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='%238b90a8' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;cursor:pointer;font-family:inherit;font-weight:500;}
+.fl{display:block;font-size:0.88rem;font-weight:500;color:var(--t2);margin-bottom:5px;}
+
+/* ===== PLATFORM SECTION ===== */
+.plat-section{background:var(--card);border:1px solid var(--border);border-radius:var(--r);margin-bottom:1.25rem;overflow:hidden;transition:border-color .25s;}
+.plat-section:hover{border-color:rgba(91,123,247,0.12);}
+.plat-head{padding:1rem 1.4rem;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;}
+.plat-head:hover{background:rgba(255,255,255,0.01);}
+.plat-name{font-weight:800;font-size:1.15rem;flex:1;}
+.plat-tag{font-size:0.8rem;font-weight:600;padding:3px 10px;border-radius:5px;font-family:'JetBrains Mono',monospace;}
+.plat-tag.momo{background:rgba(245,158,11,0.1);color:var(--orange);}
+.plat-tag.yahoo{background:rgba(91,123,247,0.1);color:var(--accent);}
+.plat-tag.shopee{background:rgba(34,197,94,0.1);color:var(--green);}
+.plat-tag.etmall{background:rgba(6,182,212,0.1);color:var(--cyan);}
+.plat-tag.buy123{background:rgba(236,72,153,0.1);color:var(--pink);}
+.plat-summary{font-family:'JetBrains Mono',monospace;font-size:1rem;font-weight:700;margin-left:8px;}
+.plat-summary.pos{color:var(--green);}.plat-summary.neg{color:var(--red);}
+.chevron{color:var(--t3);font-size:1rem;transition:transform .25s;}
+.plat-section.collapsed .chevron{transform:rotate(-90deg);}
+.plat-section.collapsed .plat-body{display:none;}
+
+.plat-body{padding:1.2rem 1.4rem;}
+
+/* Platform note */
+.plat-note{margin-bottom:1rem;}
+.plat-note textarea{width:100%;min-height:36px;max-height:200px;padding:8px 12px;background:rgba(255,255,255,0.02);border:1px dashed var(--border);border-radius:var(--rs);color:var(--t2);font-family:'Noto Sans TC',sans-serif;font-size:0.85rem;line-height:1.6;resize:vertical;outline:none;transition:border-color .2s;}
+.plat-note textarea::placeholder{color:var(--t3);font-style:italic;}
+.plat-note textarea:focus{border-color:var(--bfocus);border-style:solid;color:var(--t1);}
+
+/* Layout: inputs left, results right */
+.plat-layout{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;align-items:start;}
+@media(max-width:800px){.plat-layout{grid-template-columns:1fr;}}
+.plat-inputs{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem 0.65rem;}
+.plat-inputs .fg{margin-bottom:0;}
+
+/* Platform result */
+.plat-result .rrow{display:flex;justify-content:space-between;padding:6px 0;font-size:0.95rem;}
+.plat-result .rrow.sep{border-top:1px solid var(--border);margin-top:4px;padding-top:10px;}
+.plat-result .rl{color:var(--t2);font-size:0.88rem;}
+.plat-result .rv{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:1rem;}
+
+/* Step flow */
+.step-arrow{text-align:center;color:var(--t3);font-size:0.75rem;padding:4px 0;letter-spacing:2px;}
+
+/* Mode cards (MO+) */
+.mode-card{background:var(--input);border:1px solid var(--border);border-radius:var(--rs);padding:1rem 1.1rem;}
+.mode-title{font-size:0.95rem;font-weight:700;color:var(--t1);margin-bottom:2px;}
+.mode-desc{font-size:0.78rem;color:var(--t3);margin-bottom:0.3rem;}
+.step-mid{background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.15);border-radius:var(--rs);padding:10px 14px;display:flex;align-items:center;justify-content:space-between;}
+.step-mid .sm-label{font-size:0.85rem;color:var(--t2);font-weight:500;}
+.step-mid .sm-val{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:1.15rem;color:var(--orange);}
+
+/* Extra sections */
+.extra-block{margin-top:1rem;padding-top:0.9rem;border-top:1px solid var(--border);}
+.extra-toggle{font-size:0.95rem;font-weight:700;color:var(--t2);margin-bottom:0;display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;padding:4px 0;transition:color .2s;}
+.extra-toggle:hover{color:var(--t1);}
+.extra-toggle .echev{font-size:0.75rem;color:var(--t3);transition:transform .25s;margin-left:auto;}
+.extra-block.closed .extra-toggle .echev{transform:rotate(-90deg);}
+.extra-block.closed .extra-content{display:none;}
+.extra-content{margin-top:0.6rem;}
+.extra-layout{display:grid;grid-template-columns:260px 1fr;gap:1rem;align-items:start;}
+@media(max-width:800px){.extra-layout{grid-template-columns:1fr;}}
+.extra-inputs{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem 0.6rem;}
+.extra-inputs .fg{margin-bottom:0;}
+.extra-result .rrow{display:flex;justify-content:space-between;padding:5px 0;font-size:0.95rem;}
+.extra-result .rrow.sep{border-top:1px solid var(--border);margin-top:4px;padding-top:10px;}
+.extra-result .rl{color:var(--t2);font-size:0.88rem;}
+.extra-result .rv{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:1rem;}
+
+/* Tier table */
+.tier-table{width:100%;border-collapse:separate;border-spacing:0;font-size:0.95rem;}
+.tier-table th{font-size:0.82rem;font-weight:600;color:var(--t3);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap;text-transform:uppercase;letter-spacing:0.03em;}
+.tier-table td{padding:9px 10px;border-bottom:1px solid rgba(37,40,57,0.35);font-family:'JetBrains Mono',monospace;font-weight:500;font-size:0.95rem;}
+.tier-table tr:last-child td{border-bottom:none;}
+
+/* Summary bar inside header */
+.plat-best{display:flex;align-items:center;gap:5px;font-size:0.88rem;color:var(--t2);}
+.plat-best .bv{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:1.05rem;}
+.plat-best .bv.pos{color:var(--green);}.plat-best .bv.neg{color:var(--red);}
+
+.badge{display:inline-flex;align-items:center;gap:3px;font-size:0.78rem;font-weight:600;padding:3px 8px;border-radius:5px;}
+.badge.good{background:rgba(34,197,94,0.1);color:var(--green);}
+.badge.warn{background:rgba(245,158,11,0.1);color:var(--orange);}
+.badge.bad{background:rgba(239,68,68,0.1);color:var(--red);}
+
+/* ===== FORMULA SECTION ===== */
+.formula-section{background:var(--card);border:1px solid var(--border);border-radius:var(--r);margin-bottom:1.25rem;overflow:hidden;}
+.formula-section.closed .formula-body{display:none;}
+.formula-section.closed .chevron{transform:rotate(-90deg);}
+.formula-header{padding:0.85rem 1.4rem;display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;transition:background .2s;}
+.formula-header:hover{background:rgba(255,255,255,0.01);}
+.formula-body{padding:1rem 1.4rem 1.2rem;border-top:1px solid var(--border);}
+.formula-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;}
+@media(max-width:800px){.formula-grid{grid-template-columns:1fr;}}
+.formula-card{background:var(--input);border:1px solid var(--border);border-radius:var(--rs);padding:1rem 1.1rem;}
+.formula-card-title{font-size:0.9rem;font-weight:700;color:var(--accent);margin-bottom:0.7rem;letter-spacing:-0.01em;}
+.formula-line{display:flex;align-items:baseline;gap:8px;padding:4px 0;font-size:0.85rem;}
+.formula-line.hl{background:rgba(91,123,247,0.05);margin:2px -8px;padding:5px 8px;border-radius:6px;}
+.formula-label{color:var(--t2);font-weight:500;min-width:120px;white-space:nowrap;font-size:0.85rem;}
+.formula-eq{font-family:'JetBrains Mono',monospace;font-weight:500;color:var(--t1);font-size:0.85rem;}
+.formula-note-box{margin-top:1rem;padding:0.8rem 1rem;background:rgba(91,123,247,0.04);border:1px solid rgba(91,123,247,0.08);border-radius:var(--rs);font-size:0.85rem;color:var(--t2);line-height:1.7;}
+.formula-note-box b{color:var(--accent);font-weight:600;}
+
+@media(max-width:640px){
+  .main{padding:1rem;}
+  .cost-field{min-width:110px;}
+  .jump-nav{display:none;}
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-inner">
+    <div class="logo"><div class="logo-icon">EC</div>電商計算工具</div>
+    <div class="jump-nav">
+      <button class="jump-btn" onclick="document.getElementById('formula-section').classList.remove('closed');jumpTo('formula-section');" style="color:var(--accent);">📐 公式</button>
+      <button class="jump-btn" onclick="jumpTo('sec-momo')">MOMO</button>
+      <button class="jump-btn" onclick="jumpTo('sec-moplus')">MO+</button>
+      <button class="jump-btn" onclick="jumpTo('sec-yahoo')">Yahoo</button>
+      <button class="jump-btn" onclick="jumpTo('sec-shopee')">蝦皮</button>
+      <button class="jump-btn" onclick="jumpTo('sec-etmall')">東森</button>
+      <button class="jump-btn" onclick="jumpTo('sec-buy123')">生活市集</button>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+
+<!-- ===== COST BAR ===== -->
+<div class="cost-bar">
+  <div class="cost-bar-title"><span class="dot blue"></span>進貨成本</div>
+  <div class="cost-row">
+    <div class="cost-field">
+      <label>進貨單價 (CNY)</label>
+      <div class="iw"><span class="ipre">¥</span><input type="number" id="c-cny" class="hpre" value="37" step="0.1" oninput="calcAll()"></div>
+    </div>
+    <div class="cost-field">
+      <label>匯率 CNY→TWD</label>
+      <div class="iw"><input type="number" id="c-rate" value="4.45" step="0.01" oninput="calcAll()"></div>
+    </div>
+    <div class="cost-field">
+      <label>內陸運費 (CNY/件)</label>
+      <div class="iw"><span class="ipre">¥</span><input type="number" id="c-inland" class="hpre" value="0" step="0.1" oninput="calcAll()"></div>
+    </div>
+    <div class="cost-field">
+      <label>海運運費 (NT$/件)</label>
+      <div class="iw"><span class="ipre">$</span><input type="number" id="c-sea" class="hpre" value="10" step="1" oninput="calcAll()"></div>
+    </div>
+    <div class="cost-field">
+      <label>國內運費 (NT$/件)</label>
+      <div class="iw"><span class="ipre">$</span><input type="number" id="c-domestic" class="hpre" value="70" step="1" oninput="calcAll()"></div>
+    </div>
+    <div class="cost-field" style="border-left:2px solid var(--accent);padding-left:0.85rem;">
+      <label style="color:var(--accent);font-weight:700;">統一售價 (NT$)</label>
+      <div class="iw"><span class="ipre">$</span><input type="number" id="c-price" class="hpre" value="622" step="1" oninput="syncPrice()" style="border-color:rgba(91,123,247,0.3);background:rgba(91,123,247,0.06);"></div>
+    </div>
+    <div class="cost-field" style="border-left:2px solid var(--orange);padding-left:0.85rem;">
+      <label style="color:var(--orange);font-weight:700;">稅率 (營業稅+營所稅)</label>
+      <div class="iw"><input type="number" id="c-tax" value="6.5" step="0.1" oninput="calcAll()" style="border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06);"><span class="ipre" style="left:auto;right:10px;">%</span></div>
+    </div>
+  </div>
+  <div class="cost-result">
+    <div class="cost-chip">進貨 <span class="val" id="rc-cny">$165</span></div>
+    <div class="cost-chip">內陸 <span class="val" id="rc-inland">$0</span></div>
+    <div class="cost-chip">海運 <span class="val" id="rc-sea">$10</span></div>
+    <div class="cost-chip">國內運費 <span class="val" id="rc-domestic">$70</span></div>
+    <div class="cost-chip" style="color:var(--orange);">稅率 <span class="val" id="rc-tax" style="color:var(--orange);">6.5%</span></div>
+    <div style="flex-grow:1;"></div>
+    <div class="cost-chip main-val">淨成本 <span class="val" id="rc-net">$175</span></div>
+  </div>
+</div>
+
+<!-- ===== FORMULA REFERENCE ===== -->
+<div class="formula-section closed" id="formula-section">
+  <div class="formula-header" onclick="document.getElementById('formula-section').classList.toggle('closed')">
+    <span class="dot blue"></span>
+    <span style="font-weight:700;font-size:0.95rem;">📐 公式說明（點擊展開）</span>
+    <span style="flex:1;"></span>
+    <span class="chevron" style="font-size:0.85rem;color:var(--t3);">▾</span>
+  </div>
+  <div class="formula-body">
+    <div class="formula-grid">
+      <div class="formula-card">
+        <div class="formula-card-title">一、進貨成本</div>
+        <div class="formula-line"><span class="formula-label">進貨(TWD)</span><span class="formula-eq">= 進貨單價(CNY) × 匯率</span></div>
+        <div class="formula-line"><span class="formula-label">內陸(TWD)</span><span class="formula-eq">= 內陸運費(CNY) × 匯率</span></div>
+        <div class="formula-line hl"><span class="formula-label">淨成本</span><span class="formula-eq">= 進貨(TWD) + 內陸(TWD) + 海運(NT$)</span></div>
+      </div>
+      <div class="formula-card">
+        <div class="formula-card-title">二、各平台單件利潤</div>
+        <div class="formula-line"><span class="formula-label">折價售價</span><span class="formula-eq">= 售價 × 折扣%</span></div>
+        <div class="formula-line"><span class="formula-label">進價（平台付你）</span><span class="formula-eq">= 折價售價 × 抽成%</span></div>
+        <div class="formula-line" style="color:var(--orange);"><span class="formula-label">稅金</span><span class="formula-eq">= 折價售價 × 稅率%</span></div>
+        <div class="formula-line" style="font-size:0.78rem;color:var(--t3);padding-left:128px;">（營業稅 5% + 營所稅 1.5% = 6.5%）</div>
+        <div class="formula-line hl"><span class="formula-label">獲利</span><span class="formula-eq">= 進價 − 稅金 − 淨成本 − 國內運費</span></div>
+        <div class="formula-line hl"><span class="formula-label">毛利率</span><span class="formula-eq">= 獲利 ÷ 折價售價 × 100%</span></div>
+      </div>
+      <div class="formula-card">
+        <div class="formula-card-title">三、兩件組 / 加價購</div>
+        <div class="formula-line"><span class="formula-label">進價</span><span class="formula-eq">= 組合售價 × 抽成%</span></div>
+        <div class="formula-line" style="color:var(--orange);"><span class="formula-label">稅金</span><span class="formula-eq">= 組合售價 × 稅率%</span></div>
+        <div class="formula-line hl"><span class="formula-label">獲利</span><span class="formula-eq">= 進價 − 稅金 − (淨成本 × 件數) − 國內運費</span></div>
+        <div class="formula-line"><span class="formula-label">單件獲利</span><span class="formula-eq">= 獲利 ÷ 件數</span></div>
+        <div class="formula-line"><span class="formula-label">毛利率</span><span class="formula-eq">= 獲利 ÷ 組合售價 × 100%</span></div>
+      </div>
+      <div class="formula-card">
+        <div class="formula-card-title">四、生活市集（量販階梯）</div>
+        <div class="formula-line"><span class="formula-label">單價</span><span class="formula-eq">= 基礎單價 − (每階遞減 × 階層)</span></div>
+        <div class="formula-line"><span class="formula-label">組數售價</span><span class="formula-eq">= 單價 × 組數</span></div>
+        <div class="formula-line"><span class="formula-label">折後</span><span class="formula-eq">= 組數售價 × 預期折扣%</span></div>
+        <div class="formula-line"><span class="formula-label">進價</span><span class="formula-eq">= 折後 × 抽成%</span></div>
+        <div class="formula-line" style="color:var(--orange);"><span class="formula-label">稅金</span><span class="formula-eq">= 折後 × 稅率%</span></div>
+        <div class="formula-line hl"><span class="formula-label">獲利</span><span class="formula-eq">= 進價 − 稅金 − (淨成本 × 組數) − 國內運費</span></div>
+        <div class="formula-line"><span class="formula-label">單件利</span><span class="formula-eq">= 獲利 ÷ 組數</span></div>
+      </div>
+    </div>
+    <div class="formula-note-box">
+      💡 <b>抽成% 說明：</b>輸入 88 代表平台付你售價的 88%（即平台抽 12%）。折扣% 輸入 85 代表 85 折。<br>
+      🔶 <b>稅率說明：</b>預設 6.5% = 營業稅 5% + 營所稅 1.5%，可在上方調整。稅金以折價售價為基準計算。<br>
+      🔄 <b>每年調整：</b>運費（海運、國內新竹物流）、匯率、稅率有變動時，修改上方欄位即可，所有平台利潤自動重算。
+    </div>
+  </div>
+</div>
+
+<!-- ===== MOMO ===== -->
+<div class="plat-section" id="sec-momo">
+  <div class="plat-head" onclick="toggle('sec-momo')">
+    <span class="dot orange"></span>
+    <span class="plat-name">MOMO</span>
+    <div class="plat-best">獲利 <span class="bv pos" id="momo-hdr-best">—</span></div>
+    <span class="chevron">▾</span>
+  </div>
+  <div class="plat-body">
+    <div class="plat-note"><textarea placeholder="備註：輸入平台注意事項..." rows="1"></textarea></div>
+    <div class="plat-inputs" style="grid-template-columns:1fr;margin-bottom:1rem;">
+      <div class="fg"><div class="fl">售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="momo-price" class="hpre" value="622" oninput="calcMomo()"></div></div>
+    </div>
+    <!-- Two mode cards -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+      <!-- 一般 -->
+      <div class="mode-card">
+        <div class="mode-title">📦 一般</div>
+        <div class="mode-desc">售價 × 折扣 → 折價售價 × 抽成%</div>
+        <div class="plat-inputs" style="grid-template-columns:1fr 1fr;margin:0.6rem 0;">
+          <div class="fg"><div class="fl">折扣 %</div><div class="iw"><input type="number" id="momo-n-disc" value="85" step="1" oninput="calcMomo()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+          <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="momo-n-comm" value="88" step="1" oninput="calcMomo()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+        </div>
+        <div class="plat-result" id="momo-normal-res"></div>
+      </div>
+      <!-- 活動 -->
+      <div class="mode-card">
+        <div class="mode-title">🎯 活動</div>
+        <div class="mode-desc">自訂活動售價 × 抽成%</div>
+        <div class="plat-inputs" style="grid-template-columns:1fr 1fr;margin:0.6rem 0;">
+          <div class="fg"><div class="fl">活動售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="momo-e-price" class="hpre" value="499" oninput="calcMomo()"></div></div>
+          <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="momo-e-comm" value="88" step="1" oninput="calcMomo()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+        </div>
+        <div class="plat-result" id="momo-event-res"></div>
+      </div>
+    </div>
+    <!-- 兩件組 -->
+    <div class="extra-block closed" id="momo-combo-block">
+      <div class="extra-toggle" onclick="this.parentElement.classList.toggle('closed')">📦 兩件組 <span class="echev">▾</span></div>
+      <div class="extra-content">
+        <div class="extra-layout">
+          <div class="extra-inputs">
+            <div class="fg"><div class="fl">兩件組售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="momo-c-price" class="hpre" value="399" oninput="calcMomo()"></div></div>
+            <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="momo-c-comm" value="88" step="1" oninput="calcMomo()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+          </div>
+          <div class="extra-result" id="momo-combo-res"></div>
+        </div>
+      </div>
+    </div>
+    <!-- 加價購 -->
+    <div class="extra-block closed" id="momo-addon-block">
+      <div class="extra-toggle" onclick="this.parentElement.classList.toggle('closed')">🏷️ 加價購 <span class="echev">▾</span></div>
+      <div class="extra-content">
+        <div class="extra-layout">
+          <div class="extra-inputs">
+            <div class="fg"><div class="fl">加價購售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="momo-a-price" class="hpre" value="529" oninput="calcMomo()"></div></div>
+            <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="momo-a-comm" value="90" step="1" oninput="calcMomo()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+          </div>
+          <div class="extra-result" id="momo-addon-res"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MO+ ===== -->
+<div class="plat-section" id="sec-moplus">
+  <div class="plat-head" onclick="toggle('sec-moplus')">
+    <span class="dot orange"></span>
+    <span class="plat-name">MO+</span>
+    <div class="plat-best">獲利 <span class="bv pos" id="moplus-hdr-best">—</span></div>
+    <span class="chevron">▾</span>
+  </div>
+  <div class="plat-body">
+    <div class="plat-note"><textarea placeholder="備註：輸入平台注意事項..." rows="1"></textarea></div>
+    <div class="plat-inputs" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:1rem;">
+      <div class="fg"><div class="fl">售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="moplus-price" class="hpre" value="622" oninput="calcMoplus()"></div></div>
+      <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="moplus-comm" value="5.5" step="0.1" oninput="calcMoplus()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+    </div>
+    <!-- Two mode cards -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+      <!-- 一般 -->
+      <div class="mode-card">
+        <div class="mode-title">📦 一般</div>
+        <div class="mode-desc">折扣後售價 × 抽成% + 運費%</div>
+        <div class="plat-inputs" style="grid-template-columns:1fr 1fr;margin:0.6rem 0;">
+          <div class="fg"><div class="fl">折扣 %</div><div class="iw"><input type="number" id="moplus-n-disc" value="85" step="1" oninput="calcMoplus()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+          <div class="fg"><div class="fl">運費 %</div><div class="iw"><input type="number" id="moplus-ship-pct" value="7" step="0.1" oninput="calcMoplus()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+        </div>
+        <div class="plat-result" id="moplus-normal-res"></div>
+      </div>
+      <!-- 活動 -->
+      <div class="mode-card">
+        <div class="mode-title">🎯 活動</div>
+        <div class="mode-desc">活動售價 × 抽成% + 固定運費</div>
+        <div class="plat-inputs" style="grid-template-columns:1fr 1fr;margin:0.6rem 0;">
+          <div class="fg"><div class="fl">活動售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="moplus-e-price" class="hpre" value="499" oninput="calcMoplus()"></div></div>
+          <div class="fg"><div class="fl">運費 (固定)</div><div class="iw"><span class="ipre">$</span><input type="number" id="moplus-ship-flat" class="hpre" value="70" step="1" oninput="calcMoplus()"></div></div>
+        </div>
+        <div class="plat-result" id="moplus-event-res"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== YAHOO ===== -->
+<div class="plat-section" id="sec-yahoo">
+  <div class="plat-head" onclick="toggle('sec-yahoo')">
+    <span class="dot blue"></span>
+    <span class="plat-name">Yahoo</span>
+    <div class="plat-best">獲利 <span class="bv pos" id="yahoo-hdr-best">—</span></div>
+    <span class="chevron">▾</span>
+  </div>
+  <div class="plat-body">
+    <div class="plat-note"><textarea placeholder="備註：輸入平台注意事項..." rows="1"></textarea></div>
+    <div class="plat-inputs" style="grid-template-columns:1fr;margin-bottom:1rem;">
+      <div class="fg"><div class="fl">售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="yahoo-price" class="hpre" value="622" oninput="calcYahoo()"></div></div>
+    </div>
+    <!-- Two mode cards -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+      <!-- 一般 -->
+      <div class="mode-card">
+        <div class="mode-title">📦 一般</div>
+        <div class="mode-desc">售價 × 折扣 → 折價售價 × 抽成%</div>
+        <div class="plat-inputs" style="grid-template-columns:1fr 1fr;margin:0.6rem 0;">
+          <div class="fg"><div class="fl">折扣 %</div><div class="iw"><input type="number" id="yahoo-n-disc" value="100" step="1" oninput="calcYahoo()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+          <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="yahoo-n-comm" value="88" step="1" oninput="calcYahoo()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+        </div>
+        <div class="plat-result" id="yahoo-normal-res"></div>
+      </div>
+      <!-- 活動 -->
+      <div class="mode-card">
+        <div class="mode-title">🎯 活動</div>
+        <div class="mode-desc">自訂活動售價 × 抽成%</div>
+        <div class="plat-inputs" style="grid-template-columns:1fr 1fr;margin:0.6rem 0;">
+          <div class="fg"><div class="fl">活動售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="yahoo-e-price" class="hpre" value="499" oninput="calcYahoo()"></div></div>
+          <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="yahoo-e-comm" value="88" step="1" oninput="calcYahoo()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+        </div>
+        <div class="plat-result" id="yahoo-event-res"></div>
+      </div>
+    </div>
+    <!-- 兩件組 -->
+    <div class="extra-block closed" id="yahoo-combo-block">
+      <div class="extra-toggle" onclick="this.parentElement.classList.toggle('closed')">📦 兩件組 <span class="echev">▾</span></div>
+      <div class="extra-content">
+        <div class="extra-layout">
+          <div class="extra-inputs">
+            <div class="fg"><div class="fl">兩件組售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="yahoo-c-price" class="hpre" value="449" oninput="calcYahoo()"></div></div>
+            <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="yahoo-c-comm" value="88" step="1" oninput="calcYahoo()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+          </div>
+          <div class="extra-result" id="yahoo-combo-res"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 蝦皮 ===== -->
+<div class="plat-section" id="sec-shopee">
+  <div class="plat-head" onclick="toggle('sec-shopee')">
+    <span class="dot green"></span>
+    <span class="plat-name">蝦皮</span>
+    <div class="plat-best">獲利 <span class="bv pos" id="shopee-hdr-best">—</span></div>
+    <span class="chevron">▾</span>
+  </div>
+  <div class="plat-body">
+    <div class="plat-note"><textarea placeholder="備註：輸入平台注意事項..." rows="1"></textarea></div>
+    <div class="plat-layout">
+      <div>
+        <div class="plat-inputs">
+          <div class="fg"><div class="fl">售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="shopee-price" class="hpre" value="622" oninput="calcShopee()"></div></div>
+          <div class="fg"><div class="fl">折扣 %</div><div class="iw"><input type="number" id="shopee-disc" value="100" step="1" oninput="calcShopee()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+          <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="shopee-comm" value="80" step="1" oninput="calcShopee()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+        </div>
+      </div>
+      <div class="plat-result" id="shopee-res"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 東森購物 ===== -->
+<div class="plat-section" id="sec-etmall">
+  <div class="plat-head" onclick="toggle('sec-etmall')">
+    <span class="dot cyan"></span>
+    <span class="plat-name">東森購物</span>
+    <div class="plat-best">獲利 <span class="bv pos" id="etmall-hdr-best">—</span></div>
+    <span class="chevron">▾</span>
+  </div>
+  <div class="plat-body">
+    <div class="plat-note"><textarea placeholder="備註：輸入平台注意事項..." rows="1"></textarea></div>
+    <div class="plat-inputs" style="grid-template-columns:1fr;margin-bottom:1rem;">
+      <div class="fg"><div class="fl">售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="etmall-price" class="hpre" value="622" oninput="calcEtmall()"></div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+      <div class="mode-card">
+        <div class="mode-title">📦 一般</div>
+        <div class="mode-desc">售價 × 折扣 → 折價售價 × 抽成%</div>
+        <div class="plat-inputs" style="grid-template-columns:1fr 1fr;margin:0.6rem 0;">
+          <div class="fg"><div class="fl">折扣 %</div><div class="iw"><input type="number" id="etmall-n-disc" value="100" step="1" oninput="calcEtmall()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+          <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="etmall-n-comm" value="88" step="1" oninput="calcEtmall()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+        </div>
+        <div class="plat-result" id="etmall-normal-res"></div>
+      </div>
+      <div class="mode-card">
+        <div class="mode-title">🎯 活動</div>
+        <div class="mode-desc">自訂活動售價 × 抽成%</div>
+        <div class="plat-inputs" style="grid-template-columns:1fr 1fr;margin:0.6rem 0;">
+          <div class="fg"><div class="fl">活動售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="etmall-e-price" class="hpre" value="499" oninput="calcEtmall()"></div></div>
+          <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="etmall-e-comm" value="88" step="1" oninput="calcEtmall()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+        </div>
+        <div class="plat-result" id="etmall-event-res"></div>
+      </div>
+    </div>
+    <!-- 兩件組 -->
+    <div class="extra-block closed" id="etmall-combo-block">
+      <div class="extra-toggle" onclick="this.parentElement.classList.toggle('closed')">📦 兩件組 <span class="echev">▾</span></div>
+      <div class="extra-content">
+        <div class="extra-layout">
+          <div class="extra-inputs">
+            <div class="fg"><div class="fl">兩件組售價</div><div class="iw"><span class="ipre">$</span><input type="number" id="etmall-c-price" class="hpre" value="469" oninput="calcEtmall()"></div></div>
+            <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="etmall-c-comm" value="88" step="1" oninput="calcEtmall()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+          </div>
+          <div class="extra-result" id="etmall-combo-res"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 生活市集 ===== -->
+<div class="plat-section" id="sec-buy123">
+  <div class="plat-head" onclick="toggle('sec-buy123')">
+    <span class="dot pink"></span>
+    <span class="plat-name">生活市集</span>
+    <span class="plat-tag buy123">量販階梯 抽28%</span>
+    <div class="plat-best">最佳單件利 <span class="bv pos" id="buy123-hdr-best">—</span></div>
+    <span class="chevron">▾</span>
+  </div>
+  <div class="plat-body">
+    <div class="plat-note"><textarea placeholder="備註：輸入平台注意事項..." rows="1"></textarea></div>
+    <div class="plat-layout">
+      <div>
+        <div class="plat-inputs">
+          <div class="fg"><div class="fl">1件基礎單價</div><div class="iw"><span class="ipre">$</span><input type="number" id="buy123-base" class="hpre" value="569" oninput="calcBuy123()"></div></div>
+          <div class="fg"><div class="fl">每階遞減</div><div class="iw"><span class="ipre">$</span><input type="number" id="buy123-step" class="hpre" value="15" oninput="calcBuy123()"></div></div>
+          <div class="fg"><div class="fl">預期折扣 %</div><div class="iw"><input type="number" id="buy123-disc" value="95" step="1" oninput="calcBuy123()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+          <div class="fg"><div class="fl">抽成 %</div><div class="iw"><input type="number" id="buy123-comm" value="72" step="1" oninput="calcBuy123()"><span class="ipre" style="left:auto;right:10px;">%</span></div></div>
+          <div class="fg"><div class="fl">競品比價</div><div class="iw"><span class="ipre">$</span><input type="number" id="buy123-comp" class="hpre" value="335" oninput="calcBuy123()"></div></div>
+        </div>
+      </div>
+      <div>
+        <table class="tier-table">
+          <thead><tr><th>組數</th><th>單價</th><th>組售價</th><th>折後</th><th>進價</th><th>稅金</th><th>獲利</th><th>毛利率</th><th>單件利</th></tr></thead>
+          <tbody id="buy123-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+let NET = 174.65;
+let TAX_RATE = 0.065;
+let DOMESTIC = 70;
+
+// ===== UTILS =====
+function fN(n){return Math.round(n).toLocaleString('en-US');}
+function fmt(n){return (n<0?'-$':'$')+fN(Math.abs(n));}
+function fP(n){return n.toFixed(1)+'%';}
+function gv(id){return +document.getElementById(id).value||0;}
+function jumpTo(id){document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'});}
+function toggle(id){document.getElementById(id).classList.toggle('collapsed');}
+
+// color helpers
+function pc(n){return n>=0?'var(--green)':'var(--red)';}
+function mc(n){return n>=25?'var(--green)':n>=15?'var(--orange)':'var(--red)';}
+function badge(m){
+  if(m>=30) return '<span class="badge good">● 健康</span>';
+  if(m>=15) return '<span class="badge warn">● 偏低</span>';
+  return '<span class="badge bad">● 虧損</span>';
+}
+
+// ===== COST =====
+function calcCost(){
+  const cny=gv('c-cny'),rate=gv('c-rate'),inland=gv('c-inland'),sea=gv('c-sea');
+  const cT=cny*rate, iT=inland*rate;
+  NET=cT+iT+sea;
+  TAX_RATE=gv('c-tax')/100;
+  DOMESTIC=gv('c-domestic');
+  document.getElementById('rc-cny').textContent='$'+Math.round(cT);
+  document.getElementById('rc-inland').textContent='$'+Math.round(iT);
+  document.getElementById('rc-sea').textContent='$'+sea;
+  document.getElementById('rc-domestic').textContent='$'+DOMESTIC;
+  document.getElementById('rc-tax').textContent=gv('c-tax')+'%';
+  document.getElementById('rc-net').textContent='$'+fN(Math.round(NET*100)/100);
+}
+
+// ===== PLATFORM CALC =====
+function calcPlat(prefix){
+  const p=gv(prefix+'-price');
+  const disc=gv(prefix+'-disc')/100;
+  const comm=gv(prefix+'-comm')/100;
+  const dp=p*disc;
+  const inc=dp*comm;
+  const tax=dp*TAX_RATE;
+  const prof=inc-tax-NET-DOMESTIC;
+  const margin=dp>0?(prof/dp*100):0;
+  document.getElementById(prefix+'-res').innerHTML=`
+    <div class="rrow"><span class="rl">折價售價</span><span class="rv">${fmt(dp)}</span></div>
+    <div class="rrow"><span class="rl">進價</span><span class="rv">${fmt(inc)}</span></div>
+    <div class="rrow"><span class="rl">稅金 (${gv('c-tax')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(tax)}</span></div>
+    <div class="rrow"><span class="rl">國內運費</span><span class="rv">-${fmt(DOMESTIC)}</span></div>
+    <div class="rrow sep"><span class="rl">獲利</span><span class="rv" style="color:${pc(prof)}">${fmt(prof)} ${badge(margin)}</span></div>
+    <div class="rrow"><span class="rl">毛利率</span><span class="rv" style="color:${mc(margin)}">${fP(margin)}</span></div>
+  `;
+  const hdr=document.getElementById(prefix+'-hdr-best');
+  hdr.textContent=fmt(prof);
+  hdr.className='bv '+(prof>=0?'pos':'neg');
+  return prof;
+}
+
+function buildExtraResult(resId, price, commPct, units){
+  const comm=commPct/100;
+  const dp=price*1;
+  const inc=dp*comm;
+  const tax=dp*TAX_RATE;
+  const prof=inc-tax-NET*units-DOMESTIC;
+  const margin=dp>0?(prof/dp*100):0;
+  const per=prof/units;
+  document.getElementById(resId).innerHTML=`
+    <div class="rrow"><span class="rl">折價售價</span><span class="rv">${fmt(dp)}</span></div>
+    <div class="rrow"><span class="rl">進價</span><span class="rv">${fmt(inc)}</span></div>
+    <div class="rrow"><span class="rl">稅金 (${gv('c-tax')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(tax)}</span></div>
+    <div class="rrow"><span class="rl">國內運費</span><span class="rv">-${fmt(DOMESTIC)}</span></div>
+    <div class="rrow sep"><span class="rl">獲利</span><span class="rv" style="color:${pc(prof)}">${fmt(prof)} ${badge(margin)}</span></div>
+    <div class="rrow"><span class="rl">毛利率</span><span class="rv" style="color:${mc(margin)}">${fP(margin)}</span></div>
+    ${units>1?`<div class="rrow"><span class="rl">單件獲利</span><span class="rv" style="color:${pc(per)}">${fmt(per)}</span></div>`:''}
+  `;
+  return prof;
+}
+
+function calcMomo(){
+  const p=gv('momo-price');
+  // Normal: 售價 × 折扣 → 折價售價 × 抽成%
+  const nDisc=gv('momo-n-disc')/100;
+  const nComm=gv('momo-n-comm')/100;
+  const nDP=p*nDisc;
+  const nInc=nDP*nComm;
+  const nTax=nDP*TAX_RATE;
+  const profN=nInc-nTax-NET-DOMESTIC;
+  const marginN=nDP>0?(profN/nDP*100):0;
+  document.getElementById('momo-normal-res').innerHTML=`
+    <div class="rrow"><span class="rl">折價售價</span><span class="rv">${fmt(nDP)}</span></div>
+    <div class="rrow"><span class="rl">進價 (×${gv('momo-n-comm')}%)</span><span class="rv">${fmt(nInc)}</span></div>
+    <div class="rrow"><span class="rl">稅金 (${gv('c-tax')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(nTax)}</span></div>
+    <div class="rrow"><span class="rl">國內運費</span><span class="rv" style="color:var(--orange);">-${fmt(DOMESTIC)}</span></div>
+    <div class="rrow sep"><span class="rl">獲利</span><span class="rv" style="color:${pc(profN)}">${fmt(profN)} ${badge(marginN)}</span></div>
+    <div class="rrow"><span class="rl">毛利率</span><span class="rv" style="color:${mc(marginN)}">${fP(marginN)}</span></div>
+  `;
+  // Event: 活動售價 × 抽成%
+  const eP=gv('momo-e-price');
+  const eComm=gv('momo-e-comm')/100;
+  const eInc=eP*eComm;
+  const eTax=eP*TAX_RATE;
+  const profE=eInc-eTax-NET-DOMESTIC;
+  const marginE=eP>0?(profE/eP*100):0;
+  document.getElementById('momo-event-res').innerHTML=`
+    <div class="rrow"><span class="rl">活動售價</span><span class="rv">${fmt(eP)}</span></div>
+    <div class="rrow"><span class="rl">進價 (×${gv('momo-e-comm')}%)</span><span class="rv">${fmt(eInc)}</span></div>
+    <div class="rrow"><span class="rl">稅金 (${gv('c-tax')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(eTax)}</span></div>
+    <div class="rrow"><span class="rl">國內運費</span><span class="rv" style="color:var(--orange);">-${fmt(DOMESTIC)}</span></div>
+    <div class="rrow sep"><span class="rl">獲利</span><span class="rv" style="color:${pc(profE)}">${fmt(profE)} ${badge(marginE)}</span></div>
+    <div class="rrow"><span class="rl">毛利率</span><span class="rv" style="color:${mc(marginE)}">${fP(marginE)}</span></div>
+  `;
+  const best=Math.max(profN,profE);
+  const hdr=document.getElementById('momo-hdr-best');
+  hdr.textContent=fmt(best);
+  hdr.className='bv '+(best>=0?'pos':'neg');
+  buildExtraResult('momo-combo-res',gv('momo-c-price'),gv('momo-c-comm'),2);
+  buildExtraResult('momo-addon-res',gv('momo-a-price'),gv('momo-a-comm'),1);
+}
+function calcYahoo(){
+  const p=gv('yahoo-price');
+  // Normal
+  const nDisc=gv('yahoo-n-disc')/100;
+  const nComm=gv('yahoo-n-comm')/100;
+  const nDP=p*nDisc;
+  const nInc=nDP*nComm;
+  const nTax=nDP*TAX_RATE;
+  const profN=nInc-nTax-NET-DOMESTIC;
+  const marginN=nDP>0?(profN/nDP*100):0;
+  document.getElementById('yahoo-normal-res').innerHTML=`
+    <div class="rrow"><span class="rl">折價售價</span><span class="rv">${fmt(nDP)}</span></div>
+    <div class="rrow"><span class="rl">進價 (×${gv('yahoo-n-comm')}%)</span><span class="rv">${fmt(nInc)}</span></div>
+    <div class="rrow"><span class="rl">稅金 (${gv('c-tax')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(nTax)}</span></div>
+    <div class="rrow"><span class="rl">國內運費</span><span class="rv" style="color:var(--orange);">-${fmt(DOMESTIC)}</span></div>
+    <div class="rrow sep"><span class="rl">獲利</span><span class="rv" style="color:${pc(profN)}">${fmt(profN)} ${badge(marginN)}</span></div>
+    <div class="rrow"><span class="rl">毛利率</span><span class="rv" style="color:${mc(marginN)}">${fP(marginN)}</span></div>
+  `;
+  // Event
+  const eP=gv('yahoo-e-price');
+  const eComm=gv('yahoo-e-comm')/100;
+  const eInc=eP*eComm;
+  const eTax=eP*TAX_RATE;
+  const profE=eInc-eTax-NET-DOMESTIC;
+  const marginE=eP>0?(profE/eP*100):0;
+  document.getElementById('yahoo-event-res').innerHTML=`
+    <div class="rrow"><span class="rl">活動售價</span><span class="rv">${fmt(eP)}</span></div>
+    <div class="rrow"><span class="rl">進價 (×${gv('yahoo-e-comm')}%)</span><span class="rv">${fmt(eInc)}</span></div>
+    <div class="rrow"><span class="rl">稅金 (${gv('c-tax')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(eTax)}</span></div>
+    <div class="rrow"><span class="rl">國內運費</span><span class="rv" style="color:var(--orange);">-${fmt(DOMESTIC)}</span></div>
+    <div class="rrow sep"><span class="rl">獲利</span><span class="rv" style="color:${pc(profE)}">${fmt(profE)} ${badge(marginE)}</span></div>
+    <div class="rrow"><span class="rl">毛利率</span><span class="rv" style="color:${mc(marginE)}">${fP(marginE)}</span></div>
+  `;
+  const best=Math.max(profN,profE);
+  const hdr=document.getElementById('yahoo-hdr-best');
+  hdr.textContent=fmt(best);
+  hdr.className='bv '+(best>=0?'pos':'neg');
+  buildExtraResult('yahoo-combo-res',gv('yahoo-c-price'),gv('yahoo-c-comm'),2);
+}
+function calcMoplus(){
+  const p=gv('moplus-price');
+  const commPct=gv('moplus-comm')/100;
+  const shipPct=gv('moplus-ship-pct')/100;
+  const shipFlat=gv('moplus-ship-flat');
+  // Normal: 售價×折扣 → 折後價 × 抽成% + 運費%
+  const nDisc=gv('moplus-n-disc')/100;
+  const nP=p*nDisc;
+  const nComm=nP*commPct;
+  const nShip=nP*shipPct;
+  const nTax=nP*TAX_RATE;
+  const profN=nP-nComm-nShip-nTax-NET;
+  const marginN=nP>0?(profN/nP*100):0;
+  document.getElementById('moplus-normal-res').innerHTML=`
+    <div class="rrow"><span class="rl">折後售價</span><span class="rv">${fmt(nP)}</span></div>
+    <div class="rrow"><span class="rl">抽成 (${gv('moplus-comm')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(nComm)}</span></div>
+    <div class="rrow"><span class="rl">運費 (${gv('moplus-ship-pct')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(nShip)}</span></div>
+    <div class="rrow"><span class="rl">稅金 (${gv('c-tax')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(nTax)}</span></div>
+    <div class="rrow sep"><span class="rl">獲利</span><span class="rv" style="color:${pc(profN)}">${fmt(profN)} ${badge(marginN)}</span></div>
+    <div class="rrow"><span class="rl">毛利率</span><span class="rv" style="color:${mc(marginN)}">${fP(marginN)}</span></div>
+  `;
+  // Event: 自訂活動售價 × 抽成% + 固定運費
+  const eP=gv('moplus-e-price');
+  const eComm=eP*commPct;
+  const eTax=eP*TAX_RATE;
+  const profE=eP-eComm-shipFlat-eTax-NET;
+  const marginE=eP>0?(profE/eP*100):0;
+  document.getElementById('moplus-event-res').innerHTML=`
+    <div class="rrow"><span class="rl">活動售價</span><span class="rv">${fmt(eP)}</span></div>
+    <div class="rrow"><span class="rl">抽成 (${gv('moplus-comm')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(eComm)}</span></div>
+    <div class="rrow"><span class="rl">運費 (固定)</span><span class="rv" style="color:var(--orange);">-${fmt(shipFlat)}</span></div>
+    <div class="rrow"><span class="rl">稅金 (${gv('c-tax')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(eTax)}</span></div>
+    <div class="rrow sep"><span class="rl">獲利</span><span class="rv" style="color:${pc(profE)}">${fmt(profE)} ${badge(marginE)}</span></div>
+    <div class="rrow"><span class="rl">毛利率</span><span class="rv" style="color:${mc(marginE)}">${fP(marginE)}</span></div>
+  `;
+  const best=Math.max(profN,profE);
+  const hdr=document.getElementById('moplus-hdr-best');
+  hdr.textContent=fmt(best);
+  hdr.className='bv '+(best>=0?'pos':'neg');
+}
+function calcShopee(){
+  const p=gv('shopee-price');
+  const disc=gv('shopee-disc')/100;
+  const comm=gv('shopee-comm')/100;
+  const dp=p*disc;
+  const inc=dp*comm;
+  const tax=dp*TAX_RATE;
+  const prof=inc-tax-NET;
+  const margin=dp>0?(prof/dp*100):0;
+  document.getElementById('shopee-res').innerHTML=`
+    <div class="rrow"><span class="rl">折價售價</span><span class="rv">${fmt(dp)}</span></div>
+    <div class="rrow"><span class="rl">進價</span><span class="rv">${fmt(inc)}</span></div>
+    <div class="rrow"><span class="rl">稅金 (${gv('c-tax')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(tax)}</span></div>
+    <div class="rrow sep"><span class="rl">獲利</span><span class="rv" style="color:${pc(prof)}">${fmt(prof)} ${badge(margin)}</span></div>
+    <div class="rrow"><span class="rl">毛利率</span><span class="rv" style="color:${mc(margin)}">${fP(margin)}</span></div>
+  `;
+  const hdr=document.getElementById('shopee-hdr-best');
+  hdr.textContent=fmt(prof);
+  hdr.className='bv '+(prof>=0?'pos':'neg');
+}
+function calcEtmall(){
+  const p=gv('etmall-price');
+  // Normal
+  const nDisc=gv('etmall-n-disc')/100;
+  const nComm=gv('etmall-n-comm')/100;
+  const nDP=p*nDisc;
+  const nInc=nDP*nComm;
+  const nTax=nDP*TAX_RATE;
+  const profN=nInc-nTax-NET-DOMESTIC;
+  const marginN=nDP>0?(profN/nDP*100):0;
+  document.getElementById('etmall-normal-res').innerHTML=`
+    <div class="rrow"><span class="rl">折價售價</span><span class="rv">${fmt(nDP)}</span></div>
+    <div class="rrow"><span class="rl">進價 (×${gv('etmall-n-comm')}%)</span><span class="rv">${fmt(nInc)}</span></div>
+    <div class="rrow"><span class="rl">稅金 (${gv('c-tax')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(nTax)}</span></div>
+    <div class="rrow"><span class="rl">國內運費</span><span class="rv" style="color:var(--orange);">-${fmt(DOMESTIC)}</span></div>
+    <div class="rrow sep"><span class="rl">獲利</span><span class="rv" style="color:${pc(profN)}">${fmt(profN)} ${badge(marginN)}</span></div>
+    <div class="rrow"><span class="rl">毛利率</span><span class="rv" style="color:${mc(marginN)}">${fP(marginN)}</span></div>
+  `;
+  // Event
+  const eP=gv('etmall-e-price');
+  const eComm=gv('etmall-e-comm')/100;
+  const eInc=eP*eComm;
+  const eTax=eP*TAX_RATE;
+  const profE=eInc-eTax-NET-DOMESTIC;
+  const marginE=eP>0?(profE/eP*100):0;
+  document.getElementById('etmall-event-res').innerHTML=`
+    <div class="rrow"><span class="rl">活動售價</span><span class="rv">${fmt(eP)}</span></div>
+    <div class="rrow"><span class="rl">進價 (×${gv('etmall-e-comm')}%)</span><span class="rv">${fmt(eInc)}</span></div>
+    <div class="rrow"><span class="rl">稅金 (${gv('c-tax')}%)</span><span class="rv" style="color:var(--orange);">-${fmt(eTax)}</span></div>
+    <div class="rrow"><span class="rl">國內運費</span><span class="rv" style="color:var(--orange);">-${fmt(DOMESTIC)}</span></div>
+    <div class="rrow sep"><span class="rl">獲利</span><span class="rv" style="color:${pc(profE)}">${fmt(profE)} ${badge(marginE)}</span></div>
+    <div class="rrow"><span class="rl">毛利率</span><span class="rv" style="color:${mc(marginE)}">${fP(marginE)}</span></div>
+  `;
+  const best=Math.max(profN,profE);
+  const hdr=document.getElementById('etmall-hdr-best');
+  hdr.textContent=fmt(best);
+  hdr.className='bv '+(best>=0?'pos':'neg');
+  buildExtraResult('etmall-combo-res',gv('etmall-c-price'),gv('etmall-c-comm'),2);
+}
+
+// ===== 生活市集 =====
+function calcBuy123(){
+  const base=gv('buy123-base'),step=gv('buy123-step'),disc=gv('buy123-disc')/100,comm=gv('buy123-comm')/100;
+  const qtys=[1,2,4,8,12,24];
+  const tb=document.getElementById('buy123-rows');
+  let html='',bestPer=-Infinity;
+  qtys.forEach((q,i)=>{
+    const up=base-step*i;
+    const total=up*q;
+    const afterD=total*disc;
+    const inc=afterD*comm;
+    const tax=afterD*TAX_RATE;
+    const prof=inc-tax-NET*q-DOMESTIC;
+    const margin=afterD>0?(prof/afterD*100):0;
+    const per=prof/q;
+    if(per>bestPer) bestPer=per;
+    html+=`<tr>
+      <td>${q}</td>
+      <td>${fmt(up)}</td>
+      <td>${fmt(total)}</td>
+      <td>${fmt(afterD)}</td>
+      <td>${fmt(inc)}</td>
+      <td style="color:var(--orange);">-${fmt(tax)}</td>
+      <td style="color:${pc(prof)}">${fmt(prof)}</td>
+      <td style="color:${mc(margin)}">${fP(margin)}</td>
+      <td style="color:${pc(per)}">${fmt(per)}</td>
+    </tr>`;
+  });
+  tb.innerHTML=html;
+  const hdr=document.getElementById('buy123-hdr-best');
+  hdr.textContent=fmt(bestPer);
+  hdr.className='bv '+(bestPer>=0?'pos':'neg');
+}
+
+// ===== SYNC PRICE =====
+function syncPrice(){
+  const p=gv('c-price');
+  ['momo-price','moplus-price','yahoo-price','shopee-price','etmall-price'].forEach(id=>{
+    document.getElementById(id).value=p;
+  });
+  calcAll();
+}
+
+// ===== CALC ALL =====
+function calcAll(){
+  calcCost();
+  calcMomo();
+  calcMoplus();
+  calcYahoo();
+  calcShopee();
+  calcEtmall();
+  calcBuy123();
+}
+
+
+// ===== REMEMBER MANUAL SETTINGS =====
+// First visit uses HTML defaults (MOMO 折扣 85). After that, restore last typed values.
+const SETTINGS_LS='ecom-calc-settings-v1';
+const SETTINGS_IDS=[
+  // cost-bar settings (not product data)
+  'c-rate','c-sea','c-domestic','c-tax',
+  // discounts and commission / percentage rates
+  'momo-n-disc','momo-n-comm','momo-e-comm','momo-c-comm','momo-a-comm',
+  'moplus-comm','moplus-n-disc','moplus-ship-pct','moplus-ship-flat',
+  'yahoo-n-disc','yahoo-n-comm','yahoo-e-comm','yahoo-c-comm',
+  'shopee-disc','shopee-comm',
+  'etmall-n-disc','etmall-n-comm','etmall-e-comm','etmall-c-comm',
+  'buy123-disc','buy123-comm'
+];
+function saveSettings(){
+  const o={};
+  SETTINGS_IDS.forEach(id=>{const el=document.getElementById(id);if(el)o[id]=el.value;});
+  try{localStorage.setItem(SETTINGS_LS,JSON.stringify(o))}catch(e){}
+}
+function loadSettings(){
+  try{
+    const raw=localStorage.getItem(SETTINGS_LS);
+    if(!raw)return;
+    const o=JSON.parse(raw);
+    if(!o||typeof o!=='object')return;
+    SETTINGS_IDS.forEach(id=>{
+      if(o[id]==null||o[id]==='')return;
+      const el=document.getElementById(id);
+      if(el)el.value=o[id];
+    });
+  }catch(e){}
+}
+SETTINGS_IDS.forEach(id=>{
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.addEventListener('input',saveSettings);
+  el.addEventListener('change',saveSettings);
+});
+loadSettings();
+
+calcAll();
+</script>
+</body>
+</html>
