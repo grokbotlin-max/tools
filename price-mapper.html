@@ -109,8 +109,9 @@
   table { border-collapse: collapse; width: 100%; font-size: 0.84rem; }
   th, td { border-bottom: 1px solid var(--line); padding: 0.4rem 0.45rem; vertical-align: top; text-align: left; }
   th { background: #eef1ec; position: sticky; top: 0; z-index: 1; font-weight: 600; }
-  tr.sku { cursor: pointer; }
-  tr.sku:hover { background: #f3f6f2; }
+  tr.sku, tr.style-row, tr.sku-row { cursor: pointer; }
+  tr.sku:hover, tr.style-row:hover, tr.sku-row:hover { background: #f3f6f2; }
+  tr.sku-row td { font-size: 0.82rem; }
   tr.detail td { background: #f7f5f0; color: var(--muted); font-size: 0.8rem; }
   .muted { color: var(--muted); }
   .nodata { color: #b0b0b0; }
@@ -139,7 +140,7 @@
 <header>
   <h1>批次變價對應</h1>
   <p class="sub">開啟此頁即載入公司已匯入、現在正在賣的價格資料（停售、下架、舊品號、贈品與東森任選／加價購／KIT 等已剔除）。比對在瀏覽器裡完成；若上傳新檔，只在你的電腦覆寫，不會送到伺服器。只讀取、比對，不會改平台價格或庫存。</p>
-  <p class="help">總表最左欄是品號（廠商料號），依品號自然排序：字首分組、數字依數值（M9 &lt; M60 &lt; M597），同款顏色 A/B/C、尺寸 01/02 依序，預設由小到大。點欄位標題可切換由小到大／由大到小。同一品號若在同一平台有多個賣場，總表會註明賣場數；點品號或價格區間可展開明細。沒匯入的平台整欄為「無資料」，有匯入但找不到該品號為「未上架」。</p>
+  <p class="help">總表最左欄是款號（同款不同顏色、尺寸合併成一列，例如 M597C03 歸入 M597；M74-2 這類帶連字號的款號照原樣保留），依款號自然排序，預設由小到大，點欄位標題可切換由小到大／由大到小。各平台欄若售價或市價都一樣只顯示一個價，不一樣則顯示最低到最高並標「有差異」。點款號列可展開各顏色、尺寸料號，再點料號可看賣場編號與明細。沒匯入的平台整欄為「無資料」，有匯入但找不到該款為「未上架」。</p>
   <p class="help">要覆蓋某一平台時，上傳該平台的 xlsx、xls 或 csv（可拖放），確認欄位後會自動重新對應。必要欄位是廠商料號與售價；辨識不到時可在卡片手動選欄。</p>
   <div class="dates" id="dates">正在載入已匯入的資料…</div>
 </header>
@@ -160,7 +161,7 @@
   <div class="stats" id="stats"></div>
 
   <div class="filters" id="filters" hidden>
-    <input type="search" id="q" placeholder="搜尋品號、款號、品名" autocomplete="off">
+    <input type="search" id="q" placeholder="搜尋款號、料號、品名" autocomplete="off">
     <select id="plat"><option value="">全部平台</option></select>
     <select id="stFilter">
       <option value="all">狀態：全部</option>
@@ -210,7 +211,9 @@
     "英文字母":"DCE6F0","變幻格紋":"E4DCE8","抽象圖騰":"DCE8E2","拼貼時尚":"F0E0D0","單色":"E8EEE8"
   };
   const SOFT_FALLBACK = ["E8EEE8","E6E4F0","F0E6DC","DCE8F0","EEE6DA","E4ECE4","F0E0E4","E0E8EE","EDE6D2","E6E6E0"];
-  const STYLE_RE = /^([A-Za-z]+[0-9]+)/;
+  const STYLE_WITH_SIZE_RE = /^([A-Za-z]+[0-9]+(?:-[0-9]+)?)([A-Za-z]+)([0-9]+)$/;
+  const STYLE_WITH_COLOR_RE = /^([A-Za-z]+[0-9]+(?:-[0-9]+)?)([A-Za-z]+)$/;
+  const STYLE_BARE_RE = /^([A-Za-z]+[0-9]+(?:-[0-9]+)?)$/;
   const SIZE_TAIL_RE = /(?:[-\s]?(?:[2-5]?XL|XXL|XXXL|XS|S|M|L|F)(?:降碼)?(?:\([^)]*\))?)+$/i;
   const DEFAULT_STYLES = "M406,M657,M160,M244";
   const LS_KEY = "pinze_price_mapper_styles";
@@ -223,8 +226,9 @@
   let bundle = null;
   let published = null;
   let open = new Set();
+  let openSku = new Set();
   let page = 0;
-  let sortKey = "sku";
+  let sortKey = "style";
   let sortDir = "asc";
   let readyResolve;
   const ready = new Promise((res) => { readyResolve = res; });
@@ -257,8 +261,22 @@
     return String(v);
   }
   function styleOf(sku) {
-    const m = STYLE_RE.exec(sku || "");
-    return m ? m[1] : (sku || "");
+    const s = (sku || "").trim();
+    if (!s) return "";
+    let m = STYLE_WITH_SIZE_RE.exec(s);
+    if (m) return m[1];
+    m = STYLE_WITH_COLOR_RE.exec(s);
+    if (m) return m[1];
+    m = STYLE_BARE_RE.exec(s);
+    if (m) return m[1];
+    return s;
+  }
+  function mostCommonName(names) {
+    const vals = (names || []).filter(Boolean);
+    if (!vals.length) return "";
+    const counts = {};
+    vals.forEach((n) => { counts[n] = (counts[n] || 0) + 1; });
+    return Object.keys(counts).sort((a, b) => counts[b] - counts[a] || b.length - a.length)[0];
   }
   function skuTokens(s) {
     const out = [];
@@ -305,8 +323,8 @@
   }
   function cmpRecords(a, b) {
     let c = 0;
-    if (sortKey === "sku") c = cmpNatural(a.sku, b.sku);
-    else if (sortKey === "style") c = cmpNatural(a.style, b.style) || cmpNatural(a.sku, b.sku);
+    if (sortKey === "sku" || sortKey === "style") c = cmpNatural(a.style, b.style);
+    else if (sortKey === "name") c = String(a.name || "").localeCompare(String(b.name || ""), "zh-Hant") || cmpNatural(a.style, b.style);
     else if (sortKey === "color") c = String(a.color || "").localeCompare(String(b.color || ""), "zh-Hant") || cmpNatural(a.sku, b.sku);
     else if (sortKey === "range") c = cmpRangeVal(a.range, b.range) || cmpNatural(a.sku, b.sku);
     else if (sortKey === "anom") {
@@ -450,7 +468,7 @@
     if (typeof sale === "number" && sale > 0 && listp > sale * 20) return true;
     return false;
   }
-  function detectAnomalies(byPlat, hasFile, threshold) {
+  function detectAnomalies(byPlat, hasFile, threshold, includeSpread) {
     const anoms = [];
     const activeSales = [];
     for (const plat of PLATS) {
@@ -479,10 +497,29 @@
       }
       active.forEach((r) => { if (typeof r.sale === "number" && r.sale > 0) activeSales.push(r.sale); });
     }
-    if (activeSales.length && (Math.max.apply(null, activeSales) - Math.min.apply(null, activeSales) >= threshold)) {
+    if (includeSpread !== false && activeSales.length && (Math.max.apply(null, activeSales) - Math.min.apply(null, activeSales) >= threshold)) {
       anoms.push({ platform: "跨平台", kind: "跨平台售價差異≥" + threshold, detail: fmtPrice(Math.min.apply(null, activeSales)) + "–" + fmtPrice(Math.max.apply(null, activeSales)) });
     }
     return anoms;
+  }
+  function summarizeStyleCell(rows, hasFile) {
+    if (!hasFile) return "無資料";
+    if (!rows || !rows.length) return "未上架";
+    const active = rows.filter((r) => isActive(r.status));
+    const use = active.length ? active : rows;
+    const sales = use.map((r) => r.sale).filter((s) => s != null);
+    const lists = use.map((r) => r.list).filter((x) => x != null);
+    const hasBlankList = use.some((r) => r.list == null) && use.some((r) => r.list != null);
+    const salePart = sales.length ? priceRange(sales) : "—";
+    let listPart;
+    if (lists.length && new Set(lists).size === 1 && !hasBlankList) listPart = fmtPrice(lists[0]);
+    else if (lists.length) listPart = priceRange(lists);
+    else listPart = "空白";
+    let text = salePart + "/" + listPart;
+    if (new Set(sales).size > 1 || new Set(lists).size > 1 || hasBlankList) text += " 有差異";
+    if (use.length && use.every((r) => r.status === "缺貨")) text += " 缺貨";
+    else if (use.length && !active.length) text += " 下架";
+    return text;
   }
   function rowsFromWorkbook(wb) {
     const tables = [];
@@ -637,7 +674,8 @@
     const highlight = getHighlightStyles();
     const threshold = getThreshold();
     const colorOrder = [];
-    const records = Object.keys(skuMap).sort(cmpNatural).map((sku) => {
+    const skuRecords = {};
+    Object.keys(skuMap).sort(cmpNatural).forEach((sku) => {
       const byPlat = skuMap[sku];
       const style = styleOf(sku);
       let color = "";
@@ -651,7 +689,8 @@
       const isHl = highlight.indexOf(style) >= 0;
       const label = color || "單色";
       if (isHl && colorOrder.indexOf(label) < 0) colorOrder.push(label);
-      const anoms = detectAnomalies(byPlat, hasFile, threshold);
+      const anoms = detectAnomalies(byPlat, hasFile, threshold, false);
+      anoms.forEach((a) => { a.style = style; a.sku = sku; });
       const cells = {};
       const listed = {};
       const detail = [];
@@ -664,44 +703,101 @@
         act.forEach((r) => { if (typeof r.sale === "number" && r.sale > 0) activeSales.push(r.sale); });
         rows.forEach((r) => detail.push(r));
       }
-      return {
+      skuRecords[sku] = {
         sku, style, name, color, highlight: isHl,
         fill: isHl ? fillForColor(label, Math.max(0, colorOrder.indexOf(label))) : "",
         range: priceRange(activeSales),
         cells, anomalies: anoms.map((a) => a.kind),
         anomalyDetail: anoms,
-        hasSpread: anoms.some((a) => String(a.kind).indexOf("跨平台售價差異") === 0),
         listings: detail, listed
+      };
+    });
+    const styleSkus = {};
+    Object.keys(skuRecords).forEach((sku) => {
+      const st = skuRecords[sku].style;
+      if (!styleSkus[st]) styleSkus[st] = [];
+      styleSkus[st].push(sku);
+    });
+    const records = Object.keys(styleSkus).sort(cmpNatural).map((style) => {
+      const children = styleSkus[style].map((s) => skuRecords[s]);
+      const isHl = highlight.indexOf(style) >= 0;
+      const nameCands = [];
+      const colors = [];
+      children.forEach((ch) => {
+        if (ch.name) nameCands.push(ch.name);
+        (ch.listings || []).forEach((r) => { if (r.name) nameCands.push(r.name); });
+        if (ch.color && colors.indexOf(ch.color) < 0) colors.push(ch.color);
+      });
+      const name = mostCommonName(nameCands);
+      const cells = {};
+      const listed = {};
+      const detail = [];
+      const activeSales = [];
+      for (const plat of PLATS) {
+        const rows = [];
+        children.forEach((ch) => {
+          (ch.listings || []).forEach((r) => { if (r.platform === plat) rows.push(r); });
+        });
+        cells[plat] = summarizeStyleCell(rows, hasFile[plat]);
+        const act = rows.filter((r) => isActive(r.status));
+        listed[plat] = { listed: rows.length > 0, active: act.length > 0 };
+        act.forEach((r) => { if (typeof r.sale === "number" && r.sale > 0) activeSales.push(r.sale); });
+        rows.forEach((r) => detail.push(r));
+      }
+      const anoms = [];
+      children.forEach((ch) => (ch.anomalyDetail || []).forEach((a) => anoms.push(a)));
+      if (activeSales.length && (Math.max.apply(null, activeSales) - Math.min.apply(null, activeSales) >= threshold)) {
+        anoms.push({ sku: "", style, platform: "跨平台", kind: "跨平台售價差異≥" + threshold, detail: fmtPrice(Math.min.apply(null, activeSales)) + "–" + fmtPrice(Math.max.apply(null, activeSales)) });
+      }
+      return {
+        sku: style, style, name, color: colors.join("、"), colors,
+        sku_count: children.length, highlight: isHl, fill: "",
+        range: priceRange(activeSales), cells,
+        anomalies: anoms.map((a) => a.kind).filter((v, i, a) => a.indexOf(v) === i),
+        anomalyDetail: anoms,
+        hasSpread: anoms.some((a) => String(a.kind).indexOf("跨平台售價差異") === 0),
+        hasDiff: PLATS.some((p) => String(cells[p] || "").indexOf("有差異") >= 0),
+        listings: detail, listed, children
       };
     });
     const statsPlats = {};
     for (const plat of PLATS) {
       if (!hasFile[plat]) {
-        statsPlats[plat] = { hasFile: false, listings: 0, skus: 0, active_skus: 0, inactive_only: 0, not_listed: 0 };
+        statsPlats[plat] = { hasFile: false, listings: 0, skus: 0, styles: 0, active_skus: 0, active_styles: 0, inactive_only: 0, not_listed: 0 };
         continue;
       }
-      const listedN = records.filter((r) => r.listed[plat].listed).length;
-      const activeN = records.filter((r) => r.listed[plat].active).length;
+      const listedStyles = records.filter((r) => r.listed[plat].listed).length;
+      const activeStyles = records.filter((r) => r.listed[plat].active).length;
+      const listedSkus = records.reduce((n, r) => n + (r.children || []).filter((ch) => ch.listed[plat].listed).length, 0);
+      const activeSkus = records.reduce((n, r) => n + (r.children || []).filter((ch) => ch.listed[plat].active).length, 0);
       statsPlats[plat] = {
         hasFile: true,
         listings: listingsByPlat[plat].length,
-        skus: listedN,
-        active_skus: activeN,
-        inactive_only: listedN - activeN,
-        not_listed: records.length - listedN
+        styles: listedStyles,
+        skus: listedSkus,
+        active_styles: activeStyles,
+        active_skus: activeSkus,
+        inactive_only: listedStyles - activeStyles,
+        not_listed: records.length - listedStyles
       };
     }
     const allAnoms = [];
-    records.forEach((r) => r.anomalyDetail.forEach((a) => allAnoms.push(Object.assign({ sku: r.sku }, a))));
+    records.forEach((r) => r.anomalyDetail.forEach((a) => allAnoms.push(Object.assign({ style: r.style }, a))));
+    const skuTotal = records.reduce((n, r) => n + (r.sku_count || 0), 0);
     return {
       hasFile, notes, records, colorOrder, highlight, threshold, missing,
       stats: {
-        sku_total: records.length,
-        active_sku_total: records.filter((r) => PLATS.some((p) => r.listed[p].active)).length,
+        style_total: records.length,
+        sku_total: skuTotal,
+        active_style_total: records.filter((r) => PLATS.some((p) => r.listed[p].active)).length,
+        active_sku_total: records.reduce((n, r) => n + (r.children || []).filter((ch) => PLATS.some((p) => ch.listed[p].active)).length, 0),
         anomaly_count: allAnoms.length,
-        anomaly_sku_count: new Set(allAnoms.map((a) => a.sku)).size,
+        anomaly_style_count: new Set(allAnoms.map((a) => a.style || styleOf(a.sku || ""))).size,
+        anomaly_sku_count: new Set(allAnoms.map((a) => a.sku).filter(Boolean)).size,
+        spread_style_count: records.filter((r) => r.hasSpread).length,
         spread_sku_count: records.filter((r) => r.hasSpread).length,
-        highlight_sku_count: records.filter((r) => r.highlight).length,
+        highlight_style_count: records.filter((r) => r.highlight).length,
+        highlight_sku_count: records.filter((r) => r.highlight).reduce((n, r) => n + (r.sku_count || 0), 0),
         platforms: statsPlats
       },
       anomalies: allAnoms
@@ -954,7 +1050,10 @@
     const onlyAnom = document.getElementById("onlyAnom").checked;
     const onlyHl = document.getElementById("onlyHl").checked;
     return bundle.records.filter((r) => {
-      if (q && !(`${r.sku} ${r.style} ${r.color || ""} ${r.name || ""}`.toLowerCase().includes(q))) return false;
+      if (q) {
+        const blob = `${r.style} ${r.color || ""} ${r.name || ""} ` + (r.children || []).map((c) => `${c.sku} ${c.color || ""}`).join(" ");
+        if (!blob.toLowerCase().includes(q)) return false;
+      }
       if (plat && (!bundle.hasFile[plat] || r.cells[plat] === "未上架" || r.cells[plat] === "無資料")) return false;
       if (stf === "active" && !PLATS.some((p) => r.listed[p].active)) return false;
       if (stf === "off" && (PLATS.some((p) => r.listed[p].active) || !PLATS.some((p) => r.listed[p].listed))) return false;
@@ -985,7 +1084,7 @@
     if (page < 0) page = 0;
     const slice = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
     const cols = [
-      ["sku", "品號"], ["style", "款號"], ["color", "顏色"], ["range", "價格區間"],
+      ["style", "款號"], ["name", "品名"], ["color", "顏色"], ["range", "價格區間"],
       ...PLATS.map((p) => ["plat:" + p, p]),
       ["anom", "異常"]
     ];
@@ -996,33 +1095,41 @@
       return `<th class="${cls}" data-sort="${esc(key)}" aria-sort="${on ? (sortDir === "asc" ? "ascending" : "descending") : "none"}">${esc(lab)}<span class="ind">${ind}</span></th>`;
     }).join("") + "</tr>";
     const colCount = cols.length;
-    const groupByStyle = sortKey === "sku" || sortKey === "style";
     const body = [];
-    let lastStyle = null;
     for (const r of slice) {
-      if (groupByStyle && r.style !== lastStyle) {
-        lastStyle = r.style;
-        body.push(`<tr class="muted"><td colspan="${colCount}" style="background:#f0ece4;font-weight:600">款號 ${esc(r.style)}</td></tr>`);
-      }
-      const bg = r.highlight && r.fill ? ` style="background:#${r.fill}"` : "";
+      const bg = r.highlight ? ` style="background:#F3E6D4"` : "";
       const anom = (r.anomalies || []).filter((v, i, a) => a.indexOf(v) === i).join("；");
-      body.push(`<tr class="sku" data-k="${esc(r.sku)}"${bg}>
-        <td><strong>${esc(r.sku)}</strong></td>
-        <td>${esc(r.style)}</td>
+      body.push(`<tr class="sku style-row" data-k="${esc(r.style)}"${bg}>
+        <td><strong>${esc(r.style)}</strong>${r.sku_count ? `<div class="muted">${esc(r.sku_count)} 個料號</div>` : ""}</td>
+        <td>${esc(r.name || "—")}</td>
         <td>${esc(r.color || "—")}</td>
         <td class="range">${esc(r.range || "—")}</td>
         ${PLATS.map((p) => `<td class="${cellClass(r.cells[p])}">${esc(r.cells[p])}</td>`).join("")}
         <td class="${anom ? "warn" : "muted"}">${esc(anom || "—")}</td>
       </tr>`);
-      if (open.has(r.sku)) {
-        const lines = (r.listings || []).map((l) =>
-          `<div>${esc(l.platform)}　${esc(l.pid || "（無編號）")}${l.pid2 ? "／" + esc(l.pid2) : ""}　售價 ${esc(l.sale ?? "—")}／市價 ${esc(l.list ?? "空白")}　${esc(l.status || "")}${l.spec ? "　" + esc(l.spec) : ""}${l.remark ? "　備註：" + esc(l.remark) : ""}</div>`
-        ).join("") || "<div>沒有明細列</div>";
-        body.push(`<tr class="detail"><td colspan="${colCount}">${r.name ? "<div>" + esc(r.name) + "</div>" : ""}${lines}</td></tr>`);
+      if (open.has(r.style)) {
+        (r.children || []).forEach((ch) => {
+          const cbg = ch.highlight && ch.fill ? ` style="background:#${ch.fill}"` : "";
+          const canom = (ch.anomalies || []).filter((v, i, a) => a.indexOf(v) === i).join("；");
+          body.push(`<tr class="sku-row" data-k="${esc(ch.sku)}"${cbg}>
+            <td style="padding-left:1.2rem">${esc(ch.sku)}</td>
+            <td class="muted">${esc(ch.name || r.name || "—")}</td>
+            <td>${esc(ch.color || "—")}</td>
+            <td class="range">${esc(ch.range || "—")}</td>
+            ${PLATS.map((p) => `<td class="${cellClass(ch.cells[p])}">${esc(ch.cells[p])}</td>`).join("")}
+            <td class="${canom ? "warn" : "muted"}">${esc(canom || "—")}</td>
+          </tr>`);
+          if (openSku.has(ch.sku)) {
+            const lines = (ch.listings || []).map((l) =>
+              `<div>${esc(l.platform)}　${esc(l.pid || "（無編號）")}${l.pid2 ? "／" + esc(l.pid2) : ""}　售價 ${esc(l.sale ?? "—")}／市價 ${esc(l.list ?? "空白")}　${esc(l.status || "")}${l.spec ? "　" + esc(l.spec) : ""}${l.remark ? "　備註：" + esc(l.remark) : ""}</div>`
+            ).join("") || "<div>沒有明細列</div>";
+            body.push(`<tr class="detail"><td colspan="${colCount}">${lines}</td></tr>`);
+          }
+        });
       }
     }
-    tbody.innerHTML = body.join("") || `<tr><td colspan="${colCount}" class="muted">沒有符合的品號</td></tr>`;
-    const bar = `共 ${rows.length} 個品號　第 ${page + 1}/${pages} 頁`;
+    tbody.innerHTML = body.join("") || `<tr><td colspan="${colCount}" class="muted">沒有符合的款號</td></tr>`;
+    const bar = `共 ${rows.length} 個款號　第 ${page + 1}/${pages} 頁`;
     const btns = `<button type="button" data-act="prev" ${page <= 0 ? "disabled" : ""}>上一頁</button> <span>${bar}</span> <button type="button" data-act="next" ${page >= pages - 1 ? "disabled" : ""}>下一頁</button>`;
     document.getElementById("pagebar").innerHTML = btns;
     document.getElementById("pagebar2").innerHTML = btns;
@@ -1033,21 +1140,24 @@
     if (!bundle) { el.innerHTML = ""; legend.innerHTML = ""; return; }
     const st = bundle.stats;
     const items = [
-      ["品號總數", st.sku_total, "任一已匯入平台有廠商料號"],
-      ["上架中／暫存", st.active_sku_total, "至少一個平台"],
-      ["異常筆數", st.anomaly_count, st.anomaly_sku_count + " 個品號"],
-      ["跨平台價差", st.spread_sku_count, "門檻 " + bundle.threshold + " 元"],
-      ["雙毛標註", st.highlight_sku_count, "推測，可改款號"]
+      ["款號總數", st.style_total, "同款顏色／尺寸已合併"],
+      ["料號總數", st.sku_total, "規格層級"],
+      ["上架中／暫存／缺貨", st.active_style_total, "至少一個平台的款號"],
+      ["異常款數", st.anomaly_style_count, st.anomaly_count + " 筆"],
+      ["跨平台價差", st.spread_style_count, "門檻 " + bundle.threshold + " 元"],
+      ["雙毛標註", st.highlight_style_count, "推測，可改款號"]
     ];
     el.innerHTML = items.map(([l, v, d]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}　${esc(d)}</span></div>`).join("");
     PLATS.forEach((p) => {
       const s = st.platforms[p];
       el.innerHTML += s.hasFile
-        ? `<div class="stat"><b>${esc(s.active_skus)}</b><span>${esc(p)} 上架中／暫存　未上架 ${esc(s.not_listed)}</span></div>`
+        ? `<div class="stat"><b>${esc(s.active_styles)}</b><span>${esc(p)} 上架中／暫存款號　未上架 ${esc(s.not_listed)}</span></div>`
         : `<div class="stat"><b>無資料</b><span>${esc(p)}　尚未匯入</span></div>`;
     });
     const colors = {};
-    bundle.records.forEach((r) => { if (r.highlight && r.fill) colors[r.color || "單色"] = r.fill; });
+    bundle.records.forEach((r) => {
+      (r.children || []).forEach((ch) => { if (ch.highlight && ch.fill) colors[ch.color || "單色"] = ch.fill; });
+    });
     legend.innerHTML = Object.keys(colors).length
       ? "<span class='muted'>雙毛各色底色（推測）：</span>" + Object.entries(colors).map(([c, f]) =>
         `<span class="swatch"><i style="background:#${f}"></i>${esc(c)}</span>`).join("")
@@ -1059,9 +1169,10 @@
     } catch (e) {}
     bundle = buildBundle();
     open = new Set();
+    openSku = new Set();
     page = 0;
     document.getElementById("filters").hidden = false;
-    document.getElementById("btnExport").disabled = bundle.stats.sku_total === 0;
+    document.getElementById("btnExport").disabled = (bundle.stats.style_total || bundle.stats.sku_total) === 0;
     const sel = document.getElementById("plat");
     const cur = sel.value;
     sel.innerHTML = '<option value="">全部平台</option>' + PLATS.map((p) =>
@@ -1076,16 +1187,17 @@
   function exportExcel() {
     if (!bundle || typeof XLSX === "undefined") return;
     const wb = XLSX.utils.book_new();
-    const sum = [["批次變價對應"], ["品號總數", bundle.stats.sku_total], ["上架中／暫存", bundle.stats.active_sku_total],
-      ["異常筆數", bundle.stats.anomaly_count], ["雙毛款號（推測）", bundle.highlight.join(",")]];
+    const sum = [["批次變價對應"], ["款號總數", bundle.stats.style_total], ["料號總數", bundle.stats.sku_total],
+      ["上架中／暫存／缺貨款號", bundle.stats.active_style_total],
+      ["異常款數", bundle.stats.anomaly_style_count], ["雙毛款號（推測）", bundle.highlight.join(",")]];
     PLATS.forEach((p) => {
       const s = bundle.stats.platforms[p];
-      sum.push([p, s.hasFile ? ("上架中+暫存 " + s.active_skus + "，未上架 " + s.not_listed + "，僅下架 " + s.inactive_only) : "無資料"]);
+      sum.push([p, s.hasFile ? ("上架中+暫存 " + s.active_styles + " 款，未上架 " + s.not_listed + " 款") : "無資料"]);
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sum), "摘要");
-    const head = ["品號","款號","顏色","品名","價格區間","雙毛標註", ...PLATS, "異常"];
+    const head = ["款號","品名","顏色","料號數","價格區間","雙毛標註", ...PLATS, "異常"];
     const aoa = [head].concat(bundle.records.map((r) => [
-      r.sku, r.style, r.color, r.name, r.range, r.highlight ? "推測" : "",
+      r.style, r.name, r.color, r.sku_count, r.range, r.highlight ? "推測" : "",
       ...PLATS.map((p) => r.cells[p]),
       (r.anomalies || []).filter((v, i, a) => a.indexOf(v) === i).join("；")
     ]));
@@ -1093,13 +1205,15 @@
     const dhead = ["料號","款號","顏色","平台","平台品號/賣場編號","次編號","售價","市價","狀態","規格","品名","備註","價格區間"];
     const daoa = [dhead];
     bundle.records.forEach((r) => {
-      (r.listings || []).forEach((l) => {
-        daoa.push([r.sku, r.style, r.color, l.platform, l.pid, l.pid2, l.sale, l.list, l.status, l.spec, l.name || r.name, l.remark || "", r.range]);
+      (r.children || []).forEach((ch) => {
+        (ch.listings || []).forEach((l) => {
+          daoa.push([ch.sku, ch.style, ch.color, l.platform, l.pid, l.pid2, l.sale, l.list, l.status, l.spec, l.name || ch.name || r.name, l.remark || "", r.range]);
+        });
       });
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(daoa), "明細");
-    const aaoa = [["料號","平台","異常類型","說明"]].concat(
-      (bundle.anomalies || []).map((a) => [a.sku, a.platform, a.kind, a.detail])
+    const aaoa = [["款號","料號","平台","異常類型","說明"]].concat(
+      (bundle.anomalies || []).map((a) => [a.style || "", a.sku || "", a.platform, a.kind, a.detail])
     );
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aaoa), "異常");
     XLSX.writeFile(wb, "批次變價對應.xlsx");
@@ -1115,7 +1229,14 @@
     renderTable();
   });
   document.getElementById("tbody").addEventListener("click", (e) => {
-    const tr = e.target.closest("tr.sku");
+    const skuTr = e.target.closest("tr.sku-row");
+    if (skuTr) {
+      const k = skuTr.getAttribute("data-k");
+      if (openSku.has(k)) openSku.delete(k); else openSku.add(k);
+      renderTable();
+      return;
+    }
+    const tr = e.target.closest("tr.style-row");
     if (!tr) return;
     const k = tr.getAttribute("data-k");
     if (open.has(k)) open.delete(k); else open.add(k);
@@ -1160,19 +1281,23 @@
     getSort: () => ({ key: sortKey, dir: sortDir }),
     setSort: (key, dir) => { sortKey = key; sortDir = dir || "asc"; page = 0; renderTable(); },
     getRecord: (sku) => bundle && bundle.records.find((r) => r.sku === sku) || null,
-    getAllKeys: () => bundle ? bundle.records.map((r) => r.sku) : [],
-    getVisibleKeys: () => filtered().map((r) => r.sku),
+    getAllKeys: () => bundle ? bundle.records.map((r) => r.style) : [],
+    getVisibleKeys: () => filtered().map((r) => r.style),
     comparePayload: () => {
       if (!bundle) return null;
       const records = {};
       bundle.records.forEach((r) => {
-        records[r.sku] = { range: r.range, cells: r.cells, a: (r.anomalies || []).filter((v, i, arr) => arr.indexOf(v) === i) };
+        records[r.style] = { range: r.range, cells: r.cells, a: (r.anomalies || []).filter((v, i, arr) => arr.indexOf(v) === i), sku_count: r.sku_count };
       });
       return {
+        style_total: bundle.stats.style_total,
         sku_total: bundle.stats.sku_total,
+        active_style_total: bundle.stats.active_style_total,
         active_sku_total: bundle.stats.active_sku_total,
         anomaly_count: bundle.stats.anomaly_count,
+        anomaly_style_count: bundle.stats.anomaly_style_count,
         anomaly_sku_count: bundle.stats.anomaly_sku_count,
+        spread_style_count: bundle.stats.spread_style_count,
         spread_sku_count: bundle.stats.spread_sku_count,
         platforms: bundle.stats.platforms,
         records
