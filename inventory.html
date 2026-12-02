@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
+<!-- rounding-20261202 -->
 <title>跨平台價格庫存管理｜第一版</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
@@ -159,7 +160,7 @@ th[data-k].sort-desc::after{content:' ▼'}
         <label class="inline"><input type="checkbox" class="platApply" value="etmall" checked/> 東森</label>
       </div>
       <label class="inline"><input type="checkbox" id="chgCost"/> 同時改寫進價／成本（預設不改；勾選才依公式試算寫入匯出）</label>
-      <p class="muted">毛利參考（僅預覽，不自動改進價）：momo／東森 成本≈售價×0.85×0.88；Yahoo 成本≈售價×0.85。</p>
+      <p class="muted">毛利參考（僅預覽，不自動改進價）：momo／mo+ 成本＝售價×0.85×0.88（無條件捨去）；東森同公式但四捨五入；Yahoo 成本＝售價×0.85（四捨五入）。</p>
       <div class="bar">
         <button id="btnApplyPrice">套用目標價到暫存</button>
         <button class="q" id="btnClearDraft">清除暫存改價</button>
@@ -1078,11 +1079,13 @@ function renderIds(){
   </tr>`).join('') || `<tr><td colspan="7" class="muted">無資料</td></tr>`;
 }
 
+function floorYen(x){ return Math.floor(x+1e-9); }
 function marginPreview(price, plat){
   if(price==null) return null;
-  if(plat==='yahoo') return {cost:Math.round(price*0.85), note:'售價×0.85'};
-  // momo / etmall / moplus use same display ref
-  return {cost:Math.round(price*0.85*0.88), note:'售價×0.85×0.88'};
+  if(plat==='yahoo') return {cost:Math.round(price*0.85), note:'售價×0.85（四捨五入）'};
+  if(plat==='momo' || plat==='moplus') return {cost:floorYen(price*0.85*0.88), note:'售價×0.85×0.88（無條件捨去）'};
+  // 東森：維持原本四捨五入
+  return {cost:Math.round(price*0.85*0.88), note:'售價×0.85×0.88（四捨五入）'};
 }
 
 function selectedStylesFromPriceUI(){
@@ -1482,7 +1485,7 @@ document.getElementById('exMomo').onclick=()=>{
       if(d.chgCost){
         const m=marginPreview(d.price,'momo');
         cost=m.cost;
-        costUntax=Math.round(cost/1.05);
+        costUntax=floorYen(cost/1.05);
       }
       const market=d.market!=null?d.market:(fromPrice?fromPrice.market:(fromGoods&&fromGoods.market));
       aoa.push([
