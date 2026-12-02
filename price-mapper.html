@@ -172,11 +172,11 @@
     ["sku", "料號"], ["sale", "售價"], ["list", "市價"], ["pid", "賣場編號"],
     ["pid2", "次編號"], ["status", "狀態"], ["name", "品名"], ["spec", "規格"]
   ];
-  const SKU_ALIASES = ["廠商料號","原廠編號","商品原廠編號","商品貨號","廠商貨號","供應商貨號","商家編碼","商品選項貨號","品號","料號","貨號","sku","SKU"];
+  const SKU_ALIASES = ["廠商料號/原廠編號","廠商料號","原廠編號","商品原廠編號","商品貨號","廠商貨號","供應商貨號","供應商料號","商家編碼","商品選項貨號","品號","料號","貨號","sku","SKU"];
   const SALE_ALIASES = ["售價","銷售價","現售價","特價","賣價","sale_price","售價(含稅)","售價（含稅）"];
   const LIST_ALIASES = ["市價","原價","建議售價","劃線價","牌價","建議零售價","market_price"];
   const PID_ALIASES = ["平台商品編號","賣場編號","商品代碼","商品ID","商品Id","父商品編號"];
-  const PID2_ALIASES = ["商品編號","單品編號","單品貨號"];
+  const PID2_ALIASES = ["商品編號","單品編號","單品貨號","商品序號"];
   const STATUS_ALIASES = ["狀態","銷售狀況","商品狀態","上架狀態","東森原始狀態"];
   const NAME_ALIASES = ["品名","商品名稱","商品名","賣場名稱","商品標題"];
   const SPEC_ALIASES = ["規格","規格一","規格二","單品詳細","款式"];
@@ -237,7 +237,7 @@
     const s = asText(raw);
     if (!s) return "";
     if (s === "進行" || s === "可銷售" || s === "上架中") return "上架中";
-    if (s === "暫存") return "暫存";
+    if (s === "暫存" || s.indexOf("暫存") === 0) return "暫存";
     if (s.indexOf("永久中斷") >= 0) return "下架(永久中斷)";
     if (s.indexOf("暫時中斷") >= 0) return "下架(暫時中斷)";
     if (OFF_HINTS.some((h) => s.indexOf(h) >= 0)) return "下架";
@@ -256,11 +256,11 @@
         if (h === a) return i;
       }
     }
-    if (skuOnly) return null;
     for (const alias of aliases) {
       const a = alias.replace(/\s/g, "").toLowerCase();
       for (let i = 0; i < lowered.length; i++) {
         if (used.has(i)) continue;
+        if (skuOnly && SKU_HEADER_BLOCK.some((b) => lowered[i].indexOf(b) >= 0)) continue;
         if (a && lowered[i].indexOf(a) >= 0) return i;
       }
     }
@@ -346,6 +346,12 @@
       : (listNums.length ? priceRange(listNums) : "空白");
     return priceRange(sales) + "/" + listPart + "（" + n + "賣場）" + (active.length ? "" : " 下架");
   }
+  function isImplausibleListPrice(listp, sale) {
+    if (typeof listp !== "number") return false;
+    if (listp >= 100000) return true;
+    if (typeof sale === "number" && sale > 0 && listp > sale * 20) return true;
+    return false;
+  }
   function detectAnomalies(byPlat, hasFile, threshold) {
     const anoms = [];
     const activeSales = [];
@@ -369,6 +375,9 @@
         if (r.sale != null && r.list == null) {
           anoms.push({ platform: plat, kind: "市價空白", detail: (r.pid || r.pid2) + " 售價 " + fmtPrice(r.sale) });
         }
+        if (r.list != null && isImplausibleListPrice(r.list, r.sale)) {
+          anoms.push({ platform: plat, kind: "市價明顯錯誤", detail: (r.pid || r.pid2) + " " + pricePair(r.sale, r.list) });
+        }
       }
       active.forEach((r) => { if (typeof r.sale === "number" && r.sale > 0) activeSales.push(r.sale); });
     }
@@ -388,10 +397,17 @@
   function listingsFromTables(tables, platform, forcedMap) {
     const listings = [];
     const notes = [];
-    const detailNames = tables.filter(([s]) => s.indexOf("明細") >= 0 || s.indexOf("單品") >= 0).map(([s]) => s);
+    const alwaysSkip = ["賣場清單", "說明"];
+    const detailNames = tables.filter(([s]) =>
+      alwaysSkip.indexOf(s) < 0 && (s.indexOf("規格明細") >= 0 || s.indexOf("單品明細") >= 0 || s.indexOf("單品") >= 0 || s.indexOf("明細") >= 0)
+    ).map(([s]) => s);
     const skipSummary = detailNames.length > 0;
     for (const [sheet, rows] of tables) {
-      if (skipSummary && (sheet.indexOf("彙總") >= 0 || sheet.indexOf("汇总") >= 0 || sheet.indexOf("摘要") >= 0)) {
+      if (alwaysSkip.indexOf(sheet) >= 0) {
+        notes.push(sheet + ": 已略過");
+        continue;
+      }
+      if (skipSummary && (sheet.indexOf("彙總") >= 0 || sheet.indexOf("汇总") >= 0 || sheet.indexOf("摘要") >= 0 || sheet.indexOf("賣場清單") >= 0)) {
         notes.push(sheet + ": 已略過（同一檔已有明細）");
         continue;
       }
