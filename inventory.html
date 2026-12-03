@@ -82,7 +82,7 @@ th[data-k].sort-desc::after{content:' ▼'}
 </head>
 <body>
 <h1>跨平台價格庫存管理</h1>
-<p class="sub">第一版示範｜改價與改庫存只產生匯出檔，不會直接改後台；各平台 bot 可讀匯出檔／workspace JSON。</p>
+<p class="sub">改價與改庫存只產生匯出檔，不會直接改後台。內建資料日期 <b id="dataDateLabel">2026-12-03</b>：四平台上架／價格為 12/02 匯出（僅上架中），A1 庫存為 12/03 09:14，出貨為鼎新「商品銷售排名表」每日檔至 12/02。開頁會載入內建資料；也可再手動匯入覆蓋。</p>
 <div class="note">
   <b>用途：</b>統一價格、查各平台編號、快速改庫存、缺上架查詢、匯入鼎新 A1 即時庫存、庫存緊張警示、指定平台關掉數量。<br/>
   款號規則：取料號／原廠編號／供應商料號／廠商料號／品號開頭的「英文字母＋數字」（例如 <code>M72C</code>、<code>M72D</code> 都歸 <code>M72</code>；<code>M555A01</code> → <code>M555</code>）。<br/>
@@ -97,6 +97,7 @@ th[data-k].sort-desc::after{content:' ▼'}
   <label class="filebtn q">匯入 Yahoo 資訊<input type="file" accept=".xls,.xlsx" data-imp="yahoo"/></label>
   <label class="filebtn">匯入 A1 庫存<input type="file" accept=".xls,.xlsx,.csv" data-imp="a1"/></label>
   <label class="filebtn">匯入 A1 出貨<input type="file" accept=".xls,.xlsx,.csv" data-imp="a1Ship"/></label>
+  <button class="q" id="btnBundle">載入內建 12/03 資料</button>
   <button class="q" id="btnDemo">載入示範</button>
   <button class="q" id="btnStripAmber">刪除東森 AMBER</button>
   <button class="q" id="btnClear">清空資料</button>
@@ -231,6 +232,7 @@ th[data-k].sort-desc::after{content:' ▼'}
 
 <div class="toast" id="toast"></div>
 
+<script src="inventory-data.js"></script>
 <script>
 (function(){
 'use strict';
@@ -433,7 +435,7 @@ function recomputeStyles(){
 function num(v){
   if(v==null || v==='') return null;
   if(typeof v==='number') return isFinite(v)?v:null;
-  const s=String(v).replace(/,/g,'').replace(/%/,'').trim();
+  const s=String(v).replace(/,/g,'').replace(/%/g,'').replace(/NT\$?/ig,'').replace(/\$/g,'').replace(/元/g,'').trim();
   if(!s) return null;
   const n=Number(s);
   return isFinite(n)?n:null;
@@ -501,20 +503,20 @@ function pick(obj, names){
 /* ---------- parsers ---------- */
 function parseMomoGoods(rows){
   return rows.map(r=>{
-    const sku=s(pick(r,['商品原廠編號']));
+    const sku=s(pick(r,['商品原廠編號','原廠編號','廠商料號／品號','廠商料號/品號','廠商料號']));
     return {
       plat:'momo',
       goodsId:s(pick(r,['商品編號'])),
       skuId:s(pick(r,['單品編號'])),
-      name:s(pick(r,['商品名稱'])),
+      name:s(pick(r,['商品名稱','品名'])),
       sku,
       style:styleCode(sku),
-      spec:s(pick(r,['單品詳細'])),
+      spec:s(pick(r,['單品詳細','規格'])),
       cost:num(pick(r,['進價'])),
       price:num(pick(r,['售價(含稅)','售價'])),
       market:num(pick(r,['市價'])),
       qty:num(pick(r,['可接單量'])),
-      status:s(pick(r,['銷售狀況']))};
+      status:s(pick(r,['銷售狀況','狀態']))};
   }).filter(x=>x.goodsId || x.sku);
 }
 function parseMomoPrice(rows){
@@ -522,7 +524,7 @@ function parseMomoPrice(rows){
     return {
       plat:'momo',
       goodsId:s(pick(r,['商品編號'])),
-      name:s(pick(r,['商品名稱'])),
+      name:s(pick(r,['商品名稱','品名'])),
       cost:num(pick(r,['進價'])),
       costUntax:num(pick(r,['進價(未稅)'])),
       price:num(pick(r,['售價'])),
@@ -546,15 +548,15 @@ function stripEtmallAmber(list){
 }
 function parseEtmall(rows){
   return rows.map(r=>{
-    const sku=s(pick(r,['廠商料號']));
+    const sku=s(pick(r,['廠商料號','廠商料號/品號','廠商料號／品號']));
     return {
       plat:'etmall',
-      saleId:s(pick(r,['銷售編號'])),
+      saleId:s(pick(r,['銷售編號','商品編號（銷售編號）'])),
       webId:s(pick(r,['網站編號'])),
-      goodsId:s(pick(r,['商品編號'])),
+      goodsId:s(pick(r,['商品編號','商品編號（銷售編號）'])),
       sku,
       style:styleCode(sku),
-      name:s(pick(r,['商品名稱'])),
+      name:s(pick(r,['商品名稱','品名'])),
       market:num(pick(r,['市價'])),
       price:num(pick(r,['售價'])),
       cost:num(pick(r,['成本價'])),
@@ -563,13 +565,13 @@ function parseEtmall(rows){
 }
 function parseMoplus(rows){
   return rows.map(r=>{
-    const sku=s(pick(r,['商品原廠編號']));
+    const sku=s(pick(r,['商品原廠編號','原廠編號']));
     return {
       plat:'moplus',
       goodsId:s(pick(r,['商品編號'])),
       skuId:s(pick(r,['單品編號'])),
-      name:s(pick(r,['商品名稱'])),
-      spec1:s(pick(r,['規格一'])),
+      name:s(pick(r,['商品名稱','品名'])),
+      spec1:s(pick(r,['規格一','規格'])),
       spec2:s(pick(r,['規格二'])),
       sku,
       style:styleCode(sku),
@@ -580,23 +582,28 @@ function parseMoplus(rows){
 }
 function parseYahoo(rows){
   return rows.map(r=>{
-    const sku=s(pick(r,['供應商料號']));
+    let sku=s(pick(r,['供應商料號','廠商料號']));
+    const storeId=s(pick(r,['賣場編號']));
+    // 匯出檔料號更正（後台不動）：10318600 的 336F01→M336F01；11584122 的 M503B04\\ →M503B04
+    if(storeId==='10318600' && sku==='336F01') sku='M336F01';
+    if(storeId==='11584122' && (sku==='M503B04\\' || sku==='M503B04\\'.replace('\\\\','\\') || /M503B04\\$/.test(sku))) sku='M503B04';
+    if(sku.endsWith('\\')) sku=sku.replace(/\\+$/,'');
     const nameAttr=s(pick(r,['名稱']));
-    const acc=s(pick(r,['賣場配件名稱']));
+    const acc=s(pick(r,['賣場配件名稱','規格']));
     return {
       plat:'yahoo',
-      storeId:s(pick(r,['賣場編號'])),
+      storeId,
       goodsId:s(pick(r,['商品序號'])),
-      name:s(pick(r,['賣場名稱'])),
-      suggest:num(pick(r,['廠商建議價'])),
-      price:num(pick(r,['賣場售價','配件售價'])),
+      name:s(pick(r,['賣場名稱','品名'])),
+      suggest:num(pick(r,['廠商建議價','市價(廠商建議價)'])),
+      price:num(pick(r,['賣場售價','配件售價','售價'])),
       sku,
       style:styleCode(sku),
       spec:[nameAttr,acc].filter(Boolean).join(' / '),
       cost:num(pick(r,['商品成本'])),
       stockPrep:num(pick(r,['備貨數量'])),
       qty:num(pick(r,['可售數量'])),
-      status:s(pick(r,['賣場狀態'])),
+      status:s(pick(r,['賣場狀態','狀態'])),
       identity:s(pick(r,['身分/型態']))};
   }).filter(x=>x.storeId || x.goodsId);
 }
@@ -644,6 +651,19 @@ function parseDate(v){
   return null;
 }
 function inferFileDate(filename, sheet){
+  const fn=String(filename||'');
+  // 優先：1202.xlsx / 1106_ship.xlsx 的檔名視為出貨日（不要用工作表匯出日）
+  let mmdd=fn.match(/(?:^|[\/\\])(\d{2})(\d{2})(?:_ship)?\.(xlsx|xls|csv)$/i);
+  if(mmdd){
+    const mm=Number(mmdd[1]), dd=Number(mmdd[2]);
+    if(mm>=1&&mm<=12&&dd>=1&&dd<=31){
+      const now=new Date();
+      let y=now.getFullYear();
+      const cand=new Date(y, mm-1, dd);
+      if(cand.getTime()-now.getTime()>7*86400000) y--;
+      return y+'-'+mmdd[1]+'-'+mmdd[2];
+    }
+  }
   const texts=[sheet||'', filename||''].join(' ');
   let m=texts.match(/20\d{2}[01]\d[0-3]\d/);
   if(m){
@@ -1617,18 +1637,75 @@ document.getElementById('btnExportStockHint').onclick=()=>{
   toast('已匯出關閉數量提示');
 };
 
-// init — 從 IndexedDB 載入，重新整理不消失
-window.__PSM={get DB(){return DB;}, set DB(v){DB=v;}, buildIndex, refreshAll, save, loadLS, loadPersisted, flushSave, styleCode, parseA1, parseA1Ship, parseDate, inferFileDate, findColKey, recomputeStyles, sortRows, shipDateRange};
+function getBundledWorkspace(){
+  if(window.__PSM_BUNDLE__ && typeof window.__PSM_BUNDLE__==='object') return window.__PSM_BUNDLE__;
+  return null;
+}
+function applyBundle(bundle, keepDrafts){
+  if(!bundle || typeof bundle!=='object') return false;
+  const drafts = keepDrafts ? (DB.drafts||{}) : (bundle.drafts||{});
+  const closeQty = keepDrafts ? (DB.closeQty||{}) : (bundle.closeQty||{});
+  const sorts = (keepDrafts && DB.meta && DB.meta.sorts) ? DB.meta.sorts : (bundle.meta && bundle.meta.sorts) || defaultSorts();
+  const shipRange = (keepDrafts && DB.meta && DB.meta.shipRange) ? DB.meta.shipRange : ((bundle.meta&&bundle.meta.shipRange)||'all');
+  DB=Object.assign(emptyDB(), bundle);
+  DB.drafts=drafts||{};
+  DB.closeQty=closeQty||{};
+  if(!DB.meta) DB.meta={};
+  DB.meta.sorts=sorts;
+  DB.meta.shipRange=shipRange;
+  recomputeStyles();
+  const lab=document.getElementById('dataDateLabel');
+  if(lab && DB.meta.dataDate) lab.textContent=DB.meta.dataDate;
+  return true;
+}
+async function fetchBundledWorkspace(){
+  const local=getBundledWorkspace();
+  if(local) return local;
+  try{
+    const r=await fetch('inventory-data.json',{cache:'no-store'});
+    if(r.ok) return await r.json();
+  }catch(_){}
+  return null;
+}
+
+// init — 內建資料優先（較新就覆蓋匯入來源，保留暫存改價）；否則還原 IndexedDB
+window.__PSM={get DB(){return DB;}, set DB(v){DB=v;}, buildIndex, refreshAll, save, loadLS, loadPersisted, flushSave, styleCode, parseA1, parseA1Ship, parseDate, inferFileDate, findColKey, recomputeStyles, sortRows, shipDateRange, applyBundle};
 (async function init(){
-  toast('載入暫存中…');
-  const src=await loadPersisted();
+  toast('載入資料中…');
+  const persisted=await loadPersisted();
+  const bundle=await fetchBundledWorkspace();
+  let msg='';
+  if(bundle){
+    const bDate=String((bundle.meta&&bundle.meta.dataDate)||'');
+    const pDate=String((persisted&&DB.meta&&DB.meta.dataDate)||'');
+    const need= !persisted || (bDate && bDate>pDate);
+    if(need){
+      applyBundle(bundle, !!persisted);
+      save();
+      msg= bDate ? ('已載入內建資料（'+bDate+'）') : '已載入內建資料';
+    }else{
+      msg='已還原上次匯入的資料';
+    }
+  }else if(persisted){
+    msg='已還原上次匯入的資料';
+  }
+  const lab=document.getElementById('dataDateLabel');
+  if(lab && DB.meta && DB.meta.dataDate) lab.textContent=DB.meta.dataDate;
   refreshAll();
-  if(src) toast('已還原上次匯入的資料');
+  if(msg) toast(msg);
   else {
     const t=document.getElementById('toast');
     t.classList.remove('show');
   }
 })();
+document.getElementById('btnBundle').onclick=async ()=>{
+  const bundle=await fetchBundledWorkspace();
+  if(!bundle){ toast('找不到內建資料（請把 inventory-data.js 或 .json 放在同一資料夾，或改匯入 workspace JSON）'); return; }
+  if(!confirm('用內建最新資料覆蓋目前的平台／A1 匯入？暫存改價會保留。')) return;
+  applyBundle(bundle, true);
+  save(); refreshAll();
+  toast('已載入內建資料'+(DB.meta.dataDate?('（'+DB.meta.dataDate+'）'):''));
+};
 })();
 </script>
 </body>
