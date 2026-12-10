@@ -55,7 +55,7 @@ tr.man input.pp{border-color:var(--warn);background:#fff7e6}
   <label class="f">生效日期<input type="text" id="eff" placeholder="YYYY/M/D" style="width:110px"></label>
  </div>
   <div class="tip" style="margin-top:8px">MOMO 規則：進價、進價(未稅) 一律無條件捨去。進價(未稅) = 進價 ÷ 1.05；市價、毛利率、備註、聯絡資訊都不變。</div>
-  <div class="tip">85折售價＝原售價 × 0.85，無條件捨去到整數，僅供對照（不可編輯、不隨新售價變動、不寫入匯出）。新售價預設等於原售價，可單筆修改或用批次再打折。</div>
+  <div class="tip">85折售價＝新售價 × 0.85，無條件捨去到整數，僅供對照（不可編輯、不寫入匯出）。改新售價（單筆、批次或還原）會即時重算。新售價預設等於原售價。</div>
 </div>
 <div class="card"><h2>📊 摘要</h2><div class="stats" id="stats"></div></div>
 <div class="card"><h2>🗂 價格區間（依原售價）<span class="tip" style="font-weight:normal">— 區間大小<input type="number" id="bsize" value="100" style="width:64px">，最低一格到<input type="number" id="bfirst" value="299" style="width:64px">，或自訂邊界<input type="text" id="bcustom" placeholder="例 300,500,800,1000" style="width:180px"></span></h2>
@@ -74,7 +74,7 @@ tr.man input.pp{border-color:var(--warn);background:#fff7e6}
   <button id="sDel" style="color:#dc2626">🗑 刪除勾選</button>
   <button id="undoDel">↶ 復原刪除（<span id="delN">0</span>）</button>
  </div>
- <div class="tw"><table><thead><tr><th><input type="checkbox" id="all"></th><th>商品編號</th><th>商品名稱</th><th class="so" data-k="o">原售價 ⇅</th><th class="so" data-k="n">新售價 ⇅</th><th title="原售價 × 0.85，無條件捨去到整數。僅供參考，改新售價不會變動，也不會寫入匯出">85折售價</th><th>降幅 vs 原檔</th><th>進價</th><th>進價(未稅)</th><th>市價</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+ <div class="tw"><table><thead><tr><th><input type="checkbox" id="all"></th><th>商品編號</th><th>商品名稱</th><th class="so" data-k="o">原售價 ⇅</th><th class="so" data-k="n">新售價 ⇅</th><th title="新售價 × 0.85，無條件捨去到整數。僅供參考，會隨新售價即時重算，不會寫入匯出">85折售價</th><th>降幅 vs 原檔</th><th>進價</th><th>進價(未稅)</th><th>市價</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
 </div>
 <div class="card"><h2>💾 匯出</h2><div class="row">
  <span class="tip">全部（未刪除）商品都匯出；有改售價的列寫入新售價、重算進價/進價(未稅)並填生效日期，其餘維持原值。85折售價僅供畫面參考，不寫入檔案。</span>
@@ -119,7 +119,7 @@ function num(v){return parseFloat(String(v).replace(/,/g,''))}
 function m2(){return 1}function c12(){return (num($('c1').value)||1)*(num($('c2').value)||1)}
 function tailR(p){const t=$('tail').value;if(t==='9'){if(p<10)return p;return Math.floor((p+1)/10)*10-1}if(t==='0')return Math.floor(p/10)*10;return p}
 function F(x){return Math.floor(x+1e-9)}
-function p85(r){return F(r.orig*0.85)}
+function p85(r){return F(r.newp*0.85)}
 function act(r){return r.newp}
 function cost(r,p){if($('cmode').value==='r'&&r.orig>0)return F(p*r.cost/r.orig);return F(p*c12())}
 function defP(r){return r.orig}
@@ -147,7 +147,7 @@ let RANK={};function resort(){RANK={};S.rows.slice().sort(sorter()).forEach((r,k
 function sorter(){const v=$('sort').value;if(!v)return(a,b)=>a.i-b.i;const k=v[0],d=+v.slice(1),g=r=>k==='o'?r.orig:k==='n'?r.newp:act(r);return(a,b)=>(g(a)-g(b))*d||a.i-b.i}
 function rowHTML(r){const A=act(r),d=r.orig-A,pc=r.orig?(d/r.orig*100):0;const c=cost(r,A);
  return `<tr class="${rowCls(r)}" data-i="${r.i}"><td><input type="checkbox" class="rc" ${sel.has(r.i)?'checked':''}></td><td>${r.id}</td><td><div class="name" title="${esc(r.name)}">${esc(r.name)}</div>${changed(r)?'<span class="badge bm rs" title="還原原售價">還原 ↺</span>':''}</td>
- <td class="n mut">${fmt(r.orig)}</td><td class="n"><input type="number" class="pp" value="${r.newp}"></td><td class="n ref" title="原售價 × 0.85，無條件捨去，僅供參考">${fmt(p85(r))}</td><td class="n ${d>0?'down':''}">${d?`-${fmt(d)}（${pc.toFixed(1)}%）`:'<span class="mut">—</span>'}</td>
+ <td class="n mut">${fmt(r.orig)}</td><td class="n"><input type="number" class="pp" value="${r.newp}"></td><td class="n ref" title="新售價 × 0.85，無條件捨去，僅供參考">${fmt(p85(r))}</td><td class="n ${d>0?'down':''}">${d?`-${fmt(d)}（${pc.toFixed(1)}%）`:'<span class="mut">—</span>'}</td>
  <td class="n">${fmt(c)}</td><td class="n">${fmt(F(c/1.05))}</td><td class="n mut">${esc(r.mkt)}</td><td><button class="s dl" title="從清單刪除（不匯出）">🗑</button></td></tr>`}
 function updRow(tr,r){const t=document.createElement('tbody');t.innerHTML=rowHTML(r);const n=t.firstElementChild;tr.className=n.className;[...n.children].forEach((td,k)=>{if(k!==0&&k!==4&&k!==n.children.length-1)tr.children[k].innerHTML=td.innerHTML})}
 function renderTable(){const v=visible();$('bkf').textContent=(selBk?'區間 '+selBk+'・':'')+'顯示 '+v.length+' / '+S.rows.length+' 筆';
