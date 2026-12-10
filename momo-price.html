@@ -29,6 +29,7 @@ table{border-collapse:collapse;width:100%;background:#fff}
 th{position:sticky;top:0;background:#f1f5f9;z-index:1;font-weight:600;text-align:left;white-space:nowrap}
 th,td{padding:6px 8px;border-bottom:1px solid #eef1f6;font-size:13px}
 td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.ref{background:#eef2ff;color:#1e3a8a}
 tr.ch td{background:#f0fdf4}tr.man td{background:#fffbeb}
 td input.pp{width:78px;text-align:right;font-weight:600}
 tr.man input.pp{border-color:var(--warn);background:#fff7e6}
@@ -51,9 +52,10 @@ tr.man input.pp{border-color:var(--warn);background:#fff7e6}
   <label class="f">尾數<select id="tail"><option value="">不調整</option><option value="9">尾數 9（往下）</option><option value="0">整十（捨去個位）</option></select></label>
   <select id="cmode" class="hide"><option value="f"></option></select>
   <label class="f">進價 = 售價 ×<input type="number" id="c1" step="0.01" value="0.85"> ×<input type="number" id="c2" step="0.01" value="0.88"></label>
-  <label class="f">生效日期<input type="text" id="eff" placeholder="YYYY/MM/DD" style="width:110px"></label>
+  <label class="f">生效日期<input type="text" id="eff" placeholder="YYYY/M/D" style="width:110px"></label>
  </div>
   <div class="tip" style="margin-top:8px">MOMO 規則：進價、進價(未稅) 一律無條件捨去。進價(未稅) = 進價 ÷ 1.05；市價、毛利率、備註、聯絡資訊都不變。</div>
+  <div class="tip">85折售價＝原售價 × 0.85，無條件捨去到整數，僅供對照（不可編輯、不隨新售價變動、不寫入匯出）。新售價預設等於原售價，可單筆修改或用批次再打折。</div>
 </div>
 <div class="card"><h2>📊 摘要</h2><div class="stats" id="stats"></div></div>
 <div class="card"><h2>🗂 價格區間（依原售價）<span class="tip" style="font-weight:normal">— 區間大小<input type="number" id="bsize" value="100" style="width:64px">，最低一格到<input type="number" id="bfirst" value="299" style="width:64px">，或自訂邊界<input type="text" id="bcustom" placeholder="例 300,500,800,1000" style="width:180px"></span></h2>
@@ -62,7 +64,7 @@ tr.man input.pp{border-color:var(--warn);background:#fff7e6}
  <div class="row" style="margin-bottom:10px">
   <input type="text" id="q" placeholder="🔍 搜尋名稱 / 編號" style="width:220px">
   <select id="fv"><option value="all">全部</option><option value="ch">售價有改</option><option value="un">售價未改</option></select>
-  <select id="sort"><option value="">排序：原檔順序</option><option value="o1">原檔售價 低→高</option><option value="o-1">原檔售價 高→低</option><option value="n1">售價 低→高</option><option value="n-1">售價 高→低</option></select>
+  <select id="sort"><option value="">排序：原檔順序</option><option value="o1">原售價 低→高</option><option value="o-1">原售價 高→低</option><option value="n1">新售價 低→高</option><option value="n-1">新售價 高→低</option></select>
   <span id="bkf" class="tip"></span>
   <span style="flex:1"></span>
   <span class="tip">已勾選 <b id="selN">0</b> 筆：</span>
@@ -72,10 +74,10 @@ tr.man input.pp{border-color:var(--warn);background:#fff7e6}
   <button id="sDel" style="color:#dc2626">🗑 刪除勾選</button>
   <button id="undoDel">↶ 復原刪除（<span id="delN">0</span>）</button>
  </div>
- <div class="tw"><table><thead><tr><th><input type="checkbox" id="all"></th><th>商品編號</th><th>商品名稱</th><th class="so" data-k="o">原檔售價 ⇅</th><th class="so" data-k="n">售價（可改）⇅</th><th>降幅 vs 原檔</th><th>進價</th><th>進價(未稅)</th><th>市價</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+ <div class="tw"><table><thead><tr><th><input type="checkbox" id="all"></th><th>商品編號</th><th>商品名稱</th><th class="so" data-k="o">原售價 ⇅</th><th class="so" data-k="n">新售價 ⇅</th><th title="原售價 × 0.85，無條件捨去到整數。僅供參考，改新售價不會變動，也不會寫入匯出">85折售價</th><th>降幅 vs 原檔</th><th>進價</th><th>進價(未稅)</th><th>市價</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
 </div>
 <div class="card"><h2>💾 匯出</h2><div class="row">
- <span class="tip">全部（未刪除）商品都匯出；有改售價的列寫入新售價、重算進價/進價(未稅)並填生效日期，其餘維持原值。</span>
+ <span class="tip">全部（未刪除）商品都匯出；有改售價的列寫入新售價、重算進價/進價(未稅)並填生效日期，其餘維持原值。85折售價僅供畫面參考，不寫入檔案。</span>
  <button class="p" id="exp">⬇️ 匯出 .xls</button>
  <button id="clr">清除本次資料</button>
  <span class="tip">格式同原檔：兩個工作表、欄位順序不變、所有儲存格為文字。</span>
@@ -117,6 +119,7 @@ function num(v){return parseFloat(String(v).replace(/,/g,''))}
 function m2(){return 1}function c12(){return (num($('c1').value)||1)*(num($('c2').value)||1)}
 function tailR(p){const t=$('tail').value;if(t==='9'){if(p<10)return p;return Math.floor((p+1)/10)*10-1}if(t==='0')return Math.floor(p/10)*10;return p}
 function F(x){return Math.floor(x+1e-9)}
+function p85(r){return F(r.orig*0.85)}
 function act(r){return r.newp}
 function cost(r,p){if($('cmode').value==='r'&&r.orig>0)return F(p*r.cost/r.orig);return F(p*c12())}
 function defP(r){return r.orig}
@@ -144,7 +147,7 @@ let RANK={};function resort(){RANK={};S.rows.slice().sort(sorter()).forEach((r,k
 function sorter(){const v=$('sort').value;if(!v)return(a,b)=>a.i-b.i;const k=v[0],d=+v.slice(1),g=r=>k==='o'?r.orig:k==='n'?r.newp:act(r);return(a,b)=>(g(a)-g(b))*d||a.i-b.i}
 function rowHTML(r){const A=act(r),d=r.orig-A,pc=r.orig?(d/r.orig*100):0;const c=cost(r,A);
  return `<tr class="${rowCls(r)}" data-i="${r.i}"><td><input type="checkbox" class="rc" ${sel.has(r.i)?'checked':''}></td><td>${r.id}</td><td><div class="name" title="${esc(r.name)}">${esc(r.name)}</div>${changed(r)?'<span class="badge bm rs" title="還原原售價">還原 ↺</span>':''}</td>
- <td class="n mut">${fmt(r.orig)}</td><td class="n"><input type="number" class="pp" value="${r.newp}"></td><td class="n ${d>0?'down':''}">${d?`-${fmt(d)}（${pc.toFixed(1)}%）`:'<span class="mut">—</span>'}</td>
+ <td class="n mut">${fmt(r.orig)}</td><td class="n"><input type="number" class="pp" value="${r.newp}"></td><td class="n ref" title="原售價 × 0.85，無條件捨去，僅供參考">${fmt(p85(r))}</td><td class="n ${d>0?'down':''}">${d?`-${fmt(d)}（${pc.toFixed(1)}%）`:'<span class="mut">—</span>'}</td>
  <td class="n">${fmt(c)}</td><td class="n">${fmt(F(c/1.05))}</td><td class="n mut">${esc(r.mkt)}</td><td><button class="s dl" title="從清單刪除（不匯出）">🗑</button></td></tr>`}
 function updRow(tr,r){const t=document.createElement('tbody');t.innerHTML=rowHTML(r);const n=t.firstElementChild;tr.className=n.className;[...n.children].forEach((td,k)=>{if(k!==0&&k!==4&&k!==n.children.length-1)tr.children[k].innerHTML=td.innerHTML})}
 function renderTable(){const v=visible();$('bkf').textContent=(selBk?'區間 '+selBk+'・':'')+'顯示 '+v.length+' / '+S.rows.length+' 筆';
@@ -198,16 +201,15 @@ function load(f){const rd=new FileReader();rd.onload=()=>{try{const wb=XLSX.read
  S={fname:f.name,b64:b64(rd.result),rows};sel=new Set();selBk=null;showWork();toast(`已匯入 ${rows.length} 件商品`)}catch(err){alert('讀取失敗：'+err.message)}};rd.readAsArrayBuffer(f)}
 function showWork(){resort();$('work').classList.remove('hide');$('fileInfo').textContent='目前檔案：'+S.fname+'（可再拖入新檔取代）';render()}
 function pad(n){return String(n).padStart(2,'0')}
-function normDate(s){s=s.trim();if(!s)return'';const m=s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/);if(!m)return null;return `${m[1]}/${pad(m[2])}/${pad(m[3])}`}
-function exportWb(onlyCh){const eff=normDate($('eff').value);if(eff===null){alert('生效日期格式請用 YYYY/MM/DD');return null}
- const wb=XLSX.read(unb64(S.b64),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];const a=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
+function normDate(s){s=s.trim();if(!s)return'';const m=s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/);if(!m)return null;return `${+m[1]}/${+m[2]}/${+m[3]}`}
+function exportWb(onlyCh){const eff=normDate($('eff').value);if(eff===null){alert('生效日期格式請用 YYYY/M/D，例如 2018/9/11');return null}
+ const wb=XLSX.read(unb64(S.b64),{type:'array',cellDates:false});const ws=wb.Sheets[wb.SheetNames[0]];const a=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
  const hd=a[0].map(x=>String(x).trim());const c=n=>hd.indexOf(n);const byId=new Map(S.rows.map(r=>[r.id,r]));
  const out=[a[0]];a.slice(1).forEach(row=>{const id=String(row[c('商品編號')]).trim();if(!id)return;const r=byId.get(id);if(r&&r.del)return;const ch=r&&changed(r);row=row.slice();
   while(row.length<hd.length)row.push('');if(ch){const A=act(r),k=cost(r,A);row[c('售價')]=String(A);row[c('進價')]=String(k);row[c('進價(未稅)')]=String(F(k/1.05));if(eff&&c('生效日期')>=0)row[c('生效日期')]=eff}out.push(row)});
- const gmC=c('毛利率(%)');const nws={};out.forEach((row,R)=>row.forEach((v,C)=>{const a=XLSX.utils.encode_cell({r:R,c:C});if(R>0&&C===gmC&&String(v).trim()!==''&&!isNaN(Number(v))){nws[a]={t:'n',v:Number(v)}}else{nws[a]={t:'s',v:v==null?'':String(v),z:'@'}}}));
+ const nws={};out.forEach((row,R)=>row.forEach((v,C)=>{nws[XLSX.utils.encode_cell({r:R,c:C})]={t:'s',v:v==null?'':String(v),z:'@'}}));
  nws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:out.length-1,c:hd.length-1}});nws['!cols']=ws['!cols']||hd.map((h,i)=>({wch:i===1?50:i>=9?32:12}));
  wb.Sheets[wb.SheetNames[0]]=nws;
- for(const n of wb.SheetNames.slice(1)){const s=wb.Sheets[n];for(const k in s){if(k[0]==='!')continue;const cl=s[k];if(cl.t!=='s'){cl.v=cl.w!=null?cl.w:String(cl.v??'');cl.t='s'}cl.z='@'}}
  return{wb,n:out.length-1}}
 window.exportWb=exportWb;
 $('exp').onclick=()=>{const only=false;
